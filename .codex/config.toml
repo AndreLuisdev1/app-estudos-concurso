@@ -10,7 +10,7 @@ max_concurrent_threads_per_session = 3
 # O MCP local oferece um subconjunto das ferramentas e não tem OAuth. Ferramentas que escrevem pedem aprovação.
 # Não use apply_migration no banco local (suja o histórico); migração é escrita à mão (skill $migracao-banco).
 [mcp_servers.supabase_local]
-url = "http://127.0.0.1:54321/mcp"
+url = "http://127.0.0.1:54421/mcp"
 startup_timeout_sec = 5
 default_tools_approval_mode = "writes"
 

@@ -1,0 +1,5 @@
+-- Executa os comandos agendados pela migração, na ordem do cenário de teste.
+select command from cron.job
+where jobname in ('abrir-lotes', 'gerar-questoes', 'ingestao')
+order by array_position(array['abrir-lotes', 'gerar-questoes', 'ingestao'], jobname)
+\gexec

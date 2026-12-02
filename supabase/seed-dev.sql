@@ -3,15 +3,13 @@
 -- NUNCA aplicar em produção: o projeto de produção nasce VAZIO (sem prova, sem
 -- edital, sem materiais) e o curador cadastra tudo pelo onboarding (DESENHO §11.4).
 -- Sem dados pessoais.
--- Prova de EXEMPLO montada a partir de fontes públicas sobre o edital
--- 73/2026 DGRH/Unicamp (Enfermeiro). A CONFIRMAR: a prova exata da Julia,
--- a banca e o conteúdo programático oficial (ver DESENHO §2.3).
+-- Prova fictícia para exercitar as telas durante o desenvolvimento.
 -- =====================================================================
 insert into public.provas (id, nome, orgao, banca, cargo, edital_ref, data_prova, formato, num_alternativas,
                            questoes_na_prova, estilo_banca, estoque_minimo_por_assunto, tamanho_lote, max_tentativas_por_lote)
 values ('00000000-0000-4000-8000-000000000001',
-        'EXEMPLO — Enfermeiro Unicamp (a confirmar)', 'Unicamp', 'DGRH/Unicamp (a confirmar)', 'Enfermeiro',
-        'Edital 73/2026 (a confirmar)', null, 'multipla_escolha', 5, 40,
+        'Prova de exemplo', 'Instituto de Exemplo', 'Banca de Exemplo', 'Enfermeiro',
+        null, null, 'multipla_escolha', 5, 40,
         'Questões objetivas de conhecimentos específicos de enfermagem, 5 alternativas (A–E), uma correta. Enunciados curtos a médios, frequentemente com caso clínico.',
         10, 20, 40);
 

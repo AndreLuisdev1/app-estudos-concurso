@@ -1,0 +1,6 @@
+-- Registra o destino dentro da transação, sem chamar uma Edge Function.
+create temp table chamadas_cron (funcao text not null);
+create or replace function public.chamar_edge_function(p_nome text) returns bigint
+language sql security definer set search_path = '' as $$
+  insert into pg_temp.chamadas_cron values (p_nome) returning 1::bigint
+$$;

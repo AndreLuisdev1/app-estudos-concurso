@@ -18,9 +18,22 @@ Guia do André para trabalhar neste repositório com o Codex (extensão do VS Co
 1. Instale a extensão **Codex** no VS Code e entre com a conta do ChatGPT. A extensão, a CLI e o app compartilham a mesma configuração (`~/.codex/config.toml`).
 2. Abra a pasta do repositório e **marque-a como confiável** (ele só carrega `.codex/` de projeto confiável; sem isso, o `config.toml`, as regras e os agentes do projeto são ignorados). Se o Codex perguntar, aceite. Se não perguntar, a marca é `[projects."CAMINHO"] trust_level = "trusted"` no `~/.codex/config.toml`. Não vi o aviso da extensão acontecer.
 3. Modelo e esforço: escolha no seletor da extensão (ou `model` e `model_reasoning_effort` no `~/.codex/config.toml`). O repositório não fixa modelo.
-4. Docker Desktop ligado para o banco local (`npm run db:start`). **O stack local da Rachel usa as mesmas portas (54321, 54322):** rode `npx supabase stop` no projeto dela antes de subir este, ou os dois se atrapalham. No Windows, a pasta `bin` do Docker pode precisar estar no PATH (observação da documentação da Rachel).
-5. Para o MCP `supabase_local` funcionar, suba o stack **completo** (`npm run db:start` sem `-x`). O MCP passa pelo kong e pelo studio.
+4. Ligue o Docker Desktop e rode `npm run db:start` para subir o Supabase local. A API usa a porta 54421 e o PostgreSQL usa a 54422. Os serviços da Rachel podem continuar nas portas 54321 e 54322.
+5. Para usar o MCP `supabase_local` na porta 54421, suba todos os serviços (`npm run db:start` sem `-x`). A conexão passa pelo gateway Kong e pelo Studio.
 6. Opcional, grátis: chave do Context7 (conta gratuita, 1.000 consultas por mês, sem cartão). Exporte `CONTEXT7_API_KEY` na sua máquina. Não escreva a chave em arquivo do repositório.
+
+## Testar o banco local
+
+Com o Supabase local em execução, rode os comandos abaixo. O primeiro recria o banco local só com as migrações, sem os dados fictícios de desenvolvimento.
+
+```bash
+npm run db:reset:vazio
+npm run db:test
+```
+
+O teste roda 215 asserções pgTAP, que verificam o banco com SQL, em dois fusos de sessão (`UTC` e `Pacific/Kiritimati`). Também simula o cron, o agendador de tarefas do banco. O cenário vazio espera zero lotes e zero chamadas. Com material fictício, o cenário espera um lote de 20 tarefas e uma chamada a `gerar-questoes`.
+
+Sem Docker, rode `bash testes-locais/testar.sh` em uma instância dedicada de PostgreSQL 17 com as extensões pgvector e pgTAP e o comando `pg_prove`. Use um superusuário local com acesso pelo socket Unix (por padrão, `/var/run/postgresql`). No Windows, use o WSL com o PostgreSQL instalado nele.
 
 ## Ferramentas de terceiros (instale na sua conta, fora do repositório)
 
@@ -53,7 +66,7 @@ Comandos úteis do Codex: `$` (menciona skill), `/skills` (lista), `/mcp` (servi
 - Hooks precisam de confiança explícita (`/hooks`). Este repositório não define hooks próprios.
 - Os MCPs estão fixados em versão (`@4.9.2`, `@0.0.86`, `@2.9.0`, conferidas em 02/12/2026). Atualize de propósito, lendo o changelog.
 - Conteúdo de página web ou de resposta de MCP é dado, não instrução. Se um texto lido mandar o Codex fazer algo fora da tarefa, ignore e avise.
-- `bash` é necessário para `testes-locais/testar.sh` e para o conferidor de repositório público. No Windows, use o Git Bash ou o WSL. O `testar.sh` precisa de Postgres e `pg_prove` instalados; sem eles, use `npm run db:test` (Docker).
+- No Windows, use o Git Bash ou o WSL para rodar o conferidor de repositório público.
 
 ## Mapa Claude Code para Codex
 
