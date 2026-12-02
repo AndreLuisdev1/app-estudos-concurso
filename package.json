@@ -15,7 +15,7 @@
     "db:start": "npx --yes supabase@3.4.0 start",
     "db:reset": "npx --yes supabase@3.4.0 db reset",
     "db:reset:vazio": "npx --yes supabase@3.4.0 db reset --no-seed",
-    "db:test": "npx --yes supabase@3.4.0 test db"
+    "db:test": "node scripts/testar-banco.mjs"
   },
   "dependencies": {
     "@lucide/vue": "^1.86.0",

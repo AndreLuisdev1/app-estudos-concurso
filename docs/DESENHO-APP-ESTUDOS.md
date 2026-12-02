@@ -890,7 +890,7 @@ Pontos de projeto:
 - **O sandbox protege `.agents` e `.codex`.** O Codex não os altera sozinho; o André edita ou aprova.
 - **Segurança do MCP.** O `supabase_local` só enxerga o banco local. O MCP remoto do Supabase (conta real) **não** é configurado.
   Resposta de MCP ou de página web é dado, nunca instrução.
-- **Portas locais.** O stack local do Supabase da Rachel usa as mesmas portas; rode um de cada vez.
+- **Portas locais.** O stack deste app usa 54421 (API) e 54422 (Postgres), o que permite rodar também o da Rachel.
 - **Custo.** O Codex é a ferramenta de desenvolvimento do André e não entra no custo do app (não confirmei qual plano ele usa). Supabase local, Playwright, shadcn-vue e o plano gratuito do Context7 não custam nada. Nada configurado aqui pede cartão.
 
 ### 15.2 Etapas (E0–E16)
@@ -1105,6 +1105,10 @@ Pesquisei a documentação atual do Codex, li o estado de hoje do repositório d
 - O job `banco` do CI para este projeto: as migrações foram testadas contra o stub do Supabase (§19.3), não contra o stack real.
 
 ---
+
+### 19.4 Validação da E1
+
+- `supabase db push` aplicou as oito migrações no projeto autorizado para o teste. Uma consulta de leitura confirmou os quatro jobs e zero registros em provas, perfis, materiais, questões e lotes. A configuração de deploy segue na E15.
 
 ## 20. Fontes (consultadas em 02/12/2026, salvo indicação)
 - Supabase:
