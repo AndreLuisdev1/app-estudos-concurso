@@ -26,7 +26,8 @@ try {
   }
   const configuracao = readFileSync(join(raiz, 'supabase', 'config.toml'), 'utf8')
     .replace(/^project_id = ".*"$/m, `project_id = "${projeto}"`)
-    .replace(/^(port|shadow_port) = 5442(\d)$/gm, '$1 = 5443$2')
+    // Portas abaixo da faixa efêmera padrão do Linux, usada pelo runner do CI.
+    .replace(/^(port|shadow_port) = 5442(\d)$/gm, '$1 = 1542$2')
     .replace('[db.seed]', '[db.seed]\nenabled = false')
   writeFileSync(join(pastaSupabase, 'config.toml'), configuracao)
   configurado = true

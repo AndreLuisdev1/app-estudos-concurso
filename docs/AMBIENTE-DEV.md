@@ -46,7 +46,7 @@ Sem Docker, rode `bash testes-locais/testar.sh` em uma instância dedicada de Po
 
 Ligue o Docker Desktop. Rode `npx playwright install chromium` uma vez para instalar o navegador usado pelos testes. Depois rode `npm run test:e2e`.
 
-O comando inicia um Supabase separado nas portas 54431 (API), 54432 (banco) e 54434 (e-mail). A suíte cria as próprias contas e perfis fictícios. O banco de desenvolvimento permanece intacto.
+O comando inicia um Supabase separado nas portas 15421 (API), 15422 (banco) e 15424 (e-mail). A suíte cria as próprias contas e perfis fictícios. O banco de desenvolvimento permanece intacto.
 
 Rode `npm run test:e2e -- --project=vazio` para testar com as migrações e sem dados iniciais de estudo. Use `npm run test:e2e -- --project=com-dados` para aplicar também o `seed-dev.sql`, que cadastra uma prova fictícia.
 
