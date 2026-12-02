@@ -1,11 +1,11 @@
 {
-  "_comentario": "Formato de importação do onboarding (Admin > Onboarding). EXEMPLO a confirmar com o edital oficial. A tela usa a chave 'prova' para criar a prova e envia SOMENTE a lista 'assuntos' à RPC importar_edital(prova, assuntos). Regras: código do filho começa com '<código do pai>.'; códigos não se repetem; reimportar atualiza (idempotente) e não apaga o que ficou de fora.",
+  "_comentario": "Exemplo fictício para o onboarding. A chave 'prova' preenche o formulário e a lista 'assuntos' vai para importar_edital. Reimportar atualiza os assuntos pelo código. Assuntos omitidos são mantidos.",
   "prova": {
-    "nome": "Enfermeiro — Unicamp (a confirmar)",
-    "orgao": "Unicamp",
-    "banca": "DGRH/Unicamp (a confirmar)",
-    "cargo": "Enfermeiro",
-    "edital_ref": "73/2026 (a confirmar)",
+    "nome": "Prova de onboarding",
+    "orgao": "Instituto de Exemplo",
+    "banca": "Banca de Exemplo",
+    "cargo": "Técnico de Exemplo",
+    "edital_ref": null,
     "data_prova": null,
     "formato": "multipla_escolha",
     "num_alternativas": 5,
@@ -19,22 +19,22 @@
   "assuntos": [
     {
       "codigo": "3",
-      "nome": "Administração segura de medicamentos, cálculos e terapia infusional",
+      "nome": "Organização de documentos",
       "peso": null,
       "filhos": [
         {
           "codigo": "3.1",
-          "nome": "Cálculo de dosagem e gotejamento"
+          "nome": "Classificação de documentos"
         },
         {
           "codigo": "3.2",
-          "nome": "Terapia infusional e acessos"
+          "nome": "Identificação de documentos"
         }
       ]
     },
     {
       "codigo": "4",
-      "nome": "Segurança do paciente, higienização das mãos e IRAS"
+      "nome": "Comunicação institucional"
     }
   ]
 }

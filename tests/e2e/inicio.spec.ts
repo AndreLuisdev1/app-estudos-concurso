@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { createClient } from '@supabase/supabase-js'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
 interface Conta {
   email: string
@@ -45,15 +45,18 @@ test.beforeAll(async ({ request }, dados) => {
   admin = { email: 'admin-' + sufixo + '@exemplo.test', papel: 'admin' }
   semPerfil = { email: 'sem-perfil-' + sufixo + '@exemplo.test' }
 
-  for (const conta of [estudante, admin, semPerfil]) {
-    const { data, error } = await supabase.auth.admin.createUser({ email: conta.email, email_confirm: true })
-    if (error) throw new Error('Não foi possível criar a conta fictícia.', { cause: error })
-    if (conta.papel) {
-      const resultado = await supabase.from('perfis').insert({ id: data.user.id, nome: conta.papel, papel: conta.papel })
-      if (resultado.error) throw new Error('Não foi possível criar o perfil fictício.', { cause: resultado.error })
-    }
-  }
+  for (const conta of [estudante, admin, semPerfil]) await criarConta(supabase, conta)
 })
+
+async function criarConta(supabase: SupabaseClient, conta: Conta) {
+  const { data, error } = await supabase.auth.admin.createUser({ email: conta.email, email_confirm: true })
+  if (error) throw new Error('Não foi possível criar a conta fictícia.', { cause: error })
+  if (conta.papel) {
+    const resultado = await supabase.from('perfis').insert({ id: data.user.id, nome: conta.papel, papel: conta.papel })
+    if (resultado.error) throw new Error('Não foi possível criar o perfil fictício.', { cause: resultado.error })
+  }
+  return data.user.id
+}
 
 function acompanharErros(page: Page) {
   const erros: string[] = []
@@ -184,4 +187,95 @@ test('o admin vê o onboarding e acessa a administração quando há prova', asy
   }
   await verificarTela(page)
   expect(erros).toEqual([])
+})
+
+test('o curador ativa a prova e avança para materiais depois de importar e editar o edital', async ({ page, browser }, dados) => {
+  test.skip(dados.project.name !== 'vazio', 'O fluxo começa com o banco sem prova.')
+  test.setTimeout(120_000)
+  const api = process.env.ESTUDOS_E2E_API!
+  const supabase = createClient(api, process.env.ESTUDOS_E2E_CHAVE_ADMIN!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+  const sufixo = randomUUID().slice(0, 8)
+  const contaAdmin = { email: 'curador-' + sufixo + '@exemplo.test', papel: 'admin' } as const
+  const contaEstudante = { email: 'teste-estudante-' + sufixo + '@exemplo.test', papel: 'estudante' } as const
+  const nomeProva = 'Prova fictícia ' + sufixo
+  const { baseURL, viewport, isMobile, hasTouch, reducedMotion } = dados.project.use
+  const contextoEstudante = await browser.newContext({ baseURL, viewport, isMobile, hasTouch, reducedMotion })
+  const estudantePage = await contextoEstudante.newPage()
+  const erros = acompanharErros(page)
+  const errosEstudante = acompanharErros(estudantePage)
+  const usuarios: string[] = []
+
+  try {
+    usuarios.push(await criarConta(supabase, contaAdmin))
+    usuarios.push(await criarConta(supabase, contaEstudante))
+    await entrar(page, contaAdmin)
+    await expect(page).toHaveURL(/\/admin\/onboarding$/)
+    await page.getByRole('button', { name: 'Criar rascunho' }).waitFor()
+    await page.getByLabel('Nome da prova').fill(nomeProva)
+    await page.getByRole('button', { name: 'Criar rascunho' }).click()
+    await expect(page.getByRole('heading', { name: 'Ativar a prova' })).toBeVisible()
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'Ativar a prova' })).toBeVisible()
+
+    const { data: prova, error } = await supabase.from('provas').select('id,ativa,data_prova').eq('nome', nomeProva).single()
+    expect(error).toBeNull()
+    expect(prova).toMatchObject({ ativa: false, data_prova: null })
+
+    await entrar(estudantePage, contaEstudante)
+    await expect(estudantePage.getByText('Ainda não há prova configurada.')).toBeVisible()
+    await page.getByRole('button', { name: 'Ativar prova' }).click()
+    await expect(page.getByRole('heading', { name: 'Importar o edital' })).toBeVisible()
+    await estudantePage.reload()
+    await expect(estudantePage.getByText('O edital ainda não foi cadastrado.')).toBeVisible()
+
+    const token = await estudantePage.evaluate(() => {
+      const chave = Object.keys(localStorage).find(nome => nome.startsWith('sb-') && nome.endsWith('-auth-token'))
+      return chave ? (JSON.parse(localStorage.getItem(chave)!) as { access_token: string }).access_token : null
+    })
+    expect(Boolean(token)).toBe(true)
+    const proibido = await estudantePage.request.post(new URL('/rest/v1/rpc/importar_edital', api).href, {
+      headers: { apikey: process.env.ESTUDOS_E2E_CHAVE_PUBLICA!, Authorization: 'Bearer ' + token },
+      data: { p_prova: prova!.id, p_assuntos: [{ codigo: '1', nome: 'Assunto fictício' }] },
+    })
+    expect(proibido.status()).toBe(403)
+    expect((await proibido.json()).code).toBe('42501')
+
+    await page.getByLabel('JSON do edital', { exact: true }).fill('[{"codigo":"1","nome":"Pai","filhos":[{"codigo":"2","nome":"Filho"}]}]')
+    await page.getByRole('button', { name: 'Pré-visualizar JSON' }).click()
+    await expect(page.getByRole('alert')).toHaveText('O código 2 deve começar com 1.')
+
+    const exemplo = readFileSync(new URL('../../exemplos/edital-importacao.exemplo.json', import.meta.url))
+    await page.getByLabel('Arquivo JSON do edital').setInputFiles({ name: 'edital.exemplo.json', mimeType: 'application/json', buffer: exemplo })
+    const previa = page.getByRole('region', { name: 'Prévia da árvore de assuntos' })
+    await expect(previa.getByText('3.1 · Classificação de documentos')).toBeVisible()
+    await previa.getByRole('button', { name: 'Editar assunto 3.1', exact: true }).click()
+    await page.getByLabel('Nome do assunto').fill('Classificação e arquivo')
+    await page.getByRole('button', { name: 'Atualizar assunto' }).click()
+    await page.getByLabel('Assunto pai').selectOption('4')
+    await page.getByLabel('Código do assunto').fill('4.1')
+    await page.getByLabel('Nome do assunto').fill('Clareza da comunicação')
+    await page.getByRole('button', { name: 'Adicionar assunto' }).click()
+    await expect(previa.getByText('3.1 · Classificação e arquivo')).toBeVisible()
+    await expect(previa.getByText('4.1 · Clareza da comunicação')).toBeVisible()
+    await verificarTela(page)
+    await page.getByRole('button', { name: 'Salvar edital' }).click()
+    await expect(page.getByRole('heading', { name: 'Enviar materiais' })).toBeVisible()
+
+    await page.getByRole('button', { name: /2\. Edital/ }).click()
+    await expect(page.getByText('4.1 · Clareza da comunicação')).toBeVisible()
+    await estudantePage.reload()
+    await expect(estudantePage.getByText('Aguardando os materiais.')).toBeVisible()
+    expect(erros).toEqual([])
+    expect(errosEstudante).toEqual([])
+  }
+  finally {
+    await contextoEstudante.close()
+    await supabase.from('provas').delete().eq('nome', nomeProva).throwOnError()
+    for (const id of usuarios) {
+      const { error } = await supabase.auth.admin.deleteUser(id)
+      expect(error).toBeNull()
+    }
+  }
 })
