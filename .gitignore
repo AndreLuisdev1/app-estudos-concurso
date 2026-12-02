@@ -1,0 +1,21 @@
+# segredos
+.env
+.env.*
+!.env.example
+supabase/.temp/
+supabase/.branches/
+# materiais com direitos autorais e dados pessoais — NUNCA no repositório público
+*.pdf
+materiais/
+backups/
+*.dump
+*.sql.gz
+*.age
+# build
+.output/
+.nuxt/
+dist/
+node_modules/
+coverage/
+playwright-report/
+test-results/

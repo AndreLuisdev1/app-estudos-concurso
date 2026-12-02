@@ -1,0 +1,57 @@
+# Regras de comando deste projeto (Codex, formato Starlark; testar: codex execpolicy check --pretty --rules .codex/rules/estudos.rules -- <comando>).
+# Valem quando o Codex pede para rodar algo FORA do sandbox. A decisão mais restritiva ganha: forbidden > prompt > allow.
+# Objetivo: nada que mexa no Supabase remoto, no GitHub ou em deploy acontece sem o André ver (AGENTS.md, regra 7).
+
+# supabase pode vir direto ou por npx.
+SUPABASE = [["supabase"], ["npx", "supabase"]]
+
+for cli in SUPABASE:
+    for sub in [["db", "push"], ["link"], ["secrets"], ["functions", "deploy"], ["projects"], ["branches"], ["login"]]:
+        prefix_rule(
+            pattern = cli + sub,
+            decision = "prompt",
+            justification = "Mexe no projeto Supabase remoto ou em credencial. Só com o André pedindo naquela hora.",
+            match = [" ".join(cli + sub)],
+        )
+    prefix_rule(
+        pattern = cli + ["db", "reset", "--linked"],
+        decision = "forbidden",
+        justification = "Apagaria o banco remoto. Use o banco local: npm run db:reset.",
+        match = [" ".join(cli + ["db", "reset", "--linked"])],
+        not_match = [" ".join(cli + ["db", "reset"])],
+    )
+
+prefix_rule(
+    pattern = ["git", "push", ["--force", "-f", "--force-with-lease"]],
+    decision = "forbidden",
+    justification = "Push forçado reescreve histórico. A main é protegida e tudo entra por PR.",
+    match = ["git push --force", "git push -f"],
+    not_match = ["git push origin feat/e3-onboarding"],
+)
+prefix_rule(
+    pattern = ["git", "push"],
+    decision = "prompt",
+    justification = "Publicar branch só com o André pedindo.",
+    match = ["git push origin feat/e3-onboarding"],
+)
+prefix_rule(
+    pattern = ["gh", ["pr", "repo", "release", "secret", "workflow"]],
+    decision = "prompt",
+    justification = "Ação no GitHub (PR, repositório, release, segredo, workflow). Só com o André pedindo.",
+    match = ["gh pr create", "gh secret set X"],
+    not_match = ["gh --version"],
+)
+for cli in [["wrangler"], ["npx", "wrangler"]]:
+    prefix_rule(
+        pattern = cli + [["deploy", "secret", "publish", "versions"]],
+        decision = "prompt",
+        justification = "Deploy ou segredo no Cloudflare. Só com o André pedindo (etapa E15).",
+        match = [" ".join(cli + ["deploy"]), " ".join(cli + ["secret", "put", "X"])],
+        not_match = [" ".join(cli + ["--version"])],
+    )
+prefix_rule(
+    pattern = ["npm", "publish"],
+    decision = "forbidden",
+    justification = "Este projeto não publica pacote.",
+    match = ["npm publish"],
+)

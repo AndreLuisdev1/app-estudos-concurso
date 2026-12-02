@@ -1,0 +1,30 @@
+-- Fixtures comuns: base + uma prova de TESTE (nada vem do seed de desenvolvimento).
+\ir fixtures_base.psql
+-- Prova de teste (o banco de produção nasce vazio; nada aqui vem do seed de desenvolvimento).
+-- Parâmetro de projeto: abrir lotes exige trechos mínimos; nos testes basta 1.
+update public.configuracoes set valor = '1' where chave = 'trechos_minimos_para_gerar';
+insert into public.provas (id, nome, banca, cargo, num_alternativas, estoque_minimo_por_assunto, tamanho_lote, max_tentativas_por_lote)
+  values ('00000000-0000-4000-8000-000000000001', 'PROVA DE TESTE', 'Banca Teste', 'Cargo Teste', 5, 10, 20, 40);
+insert into public.assuntos (prova_id, codigo, nome, ordem)
+  select '00000000-0000-4000-8000-000000000001', g::text, 'Assunto ' || g, g from generate_series(1, 12) g;
+insert into public.assuntos (prova_id, pai_id, codigo, nome, ordem)
+  select a.prova_id, a.id, v.codigo, v.nome, v.ordem
+    from public.assuntos a cross join (values ('3.1', 'Subassunto 3.1', 1), ('3.2', 'Subassunto 3.2', 2)) v(codigo, nome, ordem)
+   where a.prova_id = '00000000-0000-4000-8000-000000000001' and a.codigo = '3';
+
+-- Material de exemplo pronto, com 2 páginas e 2 trechos embutidos.
+insert into public.materiais (id, prova_id, tipo, titulo, status, total_paginas, criado_por) values
+  ('aaaaaaaa-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001', 'livro', 'Livro de Exemplo', 'pronto', 2,
+   '11111111-1111-4111-8111-111111111111');
+insert into public.paginas_material (material_id, pagina, texto, origem) values
+  ('aaaaaaaa-0000-4000-8000-000000000001', 1, E'A higienização das mãos é a medida isolada mais eficaz para preve-\nnir infecções relacionadas à assistência à saúde.', 'pdf_texto'),
+  ('aaaaaaaa-0000-4000-8000-000000000001', 2, E'O cálculo de gotejamento em macrogotas usa a fórmula volume dividido por tempo vezes três.', 'pdf_texto');
+insert into public.trechos (prova_id, material_id, ordem, pagina_inicio, pagina_fim, texto, embedding, modelo_embedding)
+select '00000000-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000001', o, p, p, t, pg_temp.vetor(e), 'teste'
+  from (values (0, 1, 'A higienização das mãos é a medida isolada mais eficaz para prevenir infecções relacionadas à assistência à saúde.', 1),
+               (1, 2, 'O cálculo de gotejamento em macrogotas usa a fórmula volume dividido por tempo vezes três.', 2)) v(o, p, t, e);
+
+create function pg_temp.assunto(p_codigo text) returns uuid language sql as $$
+  select id from public.assuntos where prova_id = '00000000-0000-4000-8000-000000000001' and codigo = p_codigo
+$$;
+grant execute on function pg_temp.assunto(text) to public;

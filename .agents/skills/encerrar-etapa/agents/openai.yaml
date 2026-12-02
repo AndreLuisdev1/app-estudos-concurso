@@ -1,0 +1,5 @@
+interface:
+  display_name: "Encerrar etapa"
+  short_description: "Verifica, confere o repositório público e fecha uma etapa do plano"
+policy:
+  allow_implicit_invocation: false

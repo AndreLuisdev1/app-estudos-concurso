@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "auditor.schema.json",
+  "title": "Saída do Modelo 3 (auditor)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["veredito", "gabarito_auditor", "criterios", "problemas"],
+  "properties": {
+    "veredito": { "type": "string", "enum": ["aprovar", "reprovar"] },
+    "gabarito_auditor": { "type": "string", "pattern": "^([A-F]|NENHUMA)$" },
+    "criterios": {
+      "type": "object", "additionalProperties": false,
+      "required": ["gabarito_sustentado_pelo_material", "unica_alternativa_correta", "distratores_refutados_pelo_material",
+                   "enunciado_claro_e_completo", "dentro_do_assunto", "estilo_compativel_com_a_banca", "sem_pista_gramatical_ou_obvia",
+                   "sem_conhecimento_externo_necessario"],
+      "properties": {
+        "gabarito_sustentado_pelo_material": { "type": "boolean" },
+        "unica_alternativa_correta": { "type": "boolean" },
+        "distratores_refutados_pelo_material": { "type": "boolean" },
+        "enunciado_claro_e_completo": { "type": "boolean" },
+        "dentro_do_assunto": { "type": "boolean" },
+        "estilo_compativel_com_a_banca": { "type": "boolean" },
+        "sem_pista_gramatical_ou_obvia": { "type": "boolean" },
+        "sem_conhecimento_externo_necessario": { "type": "boolean" }
+      }
+    },
+    "problemas": { "type": "array", "items": { "type": "string", "maxLength": 400 }, "maxItems": 10 }
+  }
+}

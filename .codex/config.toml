@@ -1,0 +1,33 @@
+# Configuração do Codex só deste projeto (o Codex lê este arquivo depois que o André confia na pasta).
+# NÃO coloque aqui chave, token, senha nem URL de projeto Supabase real: o repositório é público.
+# Modelo, sandbox e aprovações ficam na configuração pessoal (~/.codex/config.toml), não aqui.
+# Guia: docs/AMBIENTE-DEV.md
+
+[agents]
+max_concurrent_threads_per_session = 3
+
+# Banco local do Supabase. Só responde com o stack no ar (npm run db:start, sem -x: o MCP passa pelo kong e pelo studio).
+# O MCP local oferece um subconjunto das ferramentas e não tem OAuth. Ferramentas que escrevem pedem aprovação.
+# Não use apply_migration no banco local (suja o histórico); migração é escrita à mão (skill $migracao-banco).
+[mcp_servers.supabase_local]
+url = "http://127.0.0.1:54321/mcp"
+startup_timeout_sec = 5
+default_tools_approval_mode = "writes"
+
+# Documentação atualizada de bibliotecas (Nuxt, Vue, Tailwind, shadcn-vue, Supabase, Deno, Zod...).
+# Funciona sem chave, com limite baixo. Plano gratuito com chave: 1.000 consultas por mês, sem cartão.
+# Se quiser a chave, exporte CONTEXT7_API_KEY na sua máquina (nunca neste arquivo).
+[mcp_servers.context7]
+command = "npx"
+args = ["-y", "@upstash/context7-mcp@4.9.2"]
+env_vars = ["CONTEXT7_API_KEY"]
+
+# Navegador para o Codex abrir o app, tirar captura de tela e ver o console. Perfil só em memória (sem login salvo).
+[mcp_servers.playwright]
+command = "npx"
+args = ["-y", "@playwright/mcp@0.0.86", "--isolated"]
+
+# Busca e documentação de componentes shadcn-vue. Quem instala componente é a CLI (npx shadcn-vue@latest add).
+[mcp_servers.shadcn_vue]
+command = "npx"
+args = ["-y", "shadcn-vue@2.9.0", "mcp"]
