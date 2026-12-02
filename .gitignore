@@ -7,6 +7,7 @@ supabase/.branches/
 # materiais com direitos autorais e dados pessoais — NUNCA no repositório público
 *.pdf
 materiais/
+!app/pages/materiais/
 backups/
 *.dump
 *.sql.gz

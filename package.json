@@ -11,7 +11,7 @@
     "lint": "nuxt prepare && eslint . --max-warnings=0",
     "typecheck": "nuxt typecheck",
     "test": "vitest run",
-    "test:e2e": "playwright test",
+    "test:e2e": "node scripts/testar-telas.mjs",
     "db:start": "npx --yes supabase@3.4.0 start",
     "db:reset": "npx --yes supabase@3.4.0 db reset",
     "db:reset:vazio": "npx --yes supabase@3.4.0 db reset --no-seed",
@@ -19,6 +19,8 @@
   },
   "dependencies": {
     "@lucide/vue": "^1.86.0",
+    "@supabase/supabase-js": "2.120.0",
+    "@vueuse/core": "^15.1.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "nuxt": "^4.7.1",

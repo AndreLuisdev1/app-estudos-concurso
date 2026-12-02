@@ -35,6 +35,21 @@ O teste roda 215 asserções pgTAP, que verificam o banco com SQL, em dois fusos
 
 Sem Docker, rode `bash testes-locais/testar.sh` em uma instância dedicada de PostgreSQL 17 com as extensões pgvector e pgTAP e o comando `pg_prove`. Use um superusuário local com acesso pelo socket Unix (por padrão, `/var/run/postgresql`). No Windows, use o WSL com o PostgreSQL instalado nele.
 
+## Entrar no app local
+
+1. Ligue o Docker Desktop e rode `npm run db:start`. Use o Supabase local para criar as contas e receber os links de acesso.
+2. No `.env` da raiz, preencha `NUXT_PUBLIC_SUPABASE_URL` com `http://127.0.0.1:54421` e `NUXT_PUBLIC_SUPABASE_KEY` com a chave publicável local exibida pelo comando. O Git ignora o `.env`. Mantenha as chaves e os dados reais fora do repositório.
+3. Abra o Studio local em `http://127.0.0.1:54423`. Em **Authentication > Users**, crie uma conta com e-mail fictício de `exemplo.test`. No **SQL Editor**, associe o UUID da conta a uma linha de `public.perfis` com o papel `estudante` ou `admin`. Use o passo 4 da seção 7.6 do desenho com os dados da conta fictícia. Uma conta sem perfil vê «Acesso não liberado».
+4. Rode `npm run dev -- --host 127.0.0.1 --port 3000` e abra `http://127.0.0.1:3000/login`. Peça o link com o e-mail cadastrado. O Mailpit é a caixa de e-mail de teste e fica em `http://127.0.0.1:54424`. Abra o link da mensagem no mesmo navegador em que o solicitou.
+
+## Testar as telas
+
+Ligue o Docker Desktop. Rode `npx playwright install chromium` uma vez para instalar o navegador usado pelos testes. Depois rode `npm run test:e2e`.
+
+O comando inicia um Supabase separado nas portas 15421 (API), 15422 (banco) e 15424 (e-mail). A suíte cria as próprias contas e perfis fictícios. O banco de desenvolvimento permanece intacto.
+
+Rode `npm run test:e2e -- --project=vazio` para testar com as migrações e sem dados iniciais de estudo. Use `npm run test:e2e -- --project=com-dados` para aplicar também o `seed-dev.sql`, que cadastra uma prova fictícia.
+
 ## Ferramentas de terceiros (instale na sua conta, fora do repositório)
 
 Mesma ideia do `enabledPlugins` do projeto da Rachel, mas no Codex a instalação é pessoal.

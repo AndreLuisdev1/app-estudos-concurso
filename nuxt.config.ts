@@ -9,6 +9,12 @@ export default defineNuxtConfig({
   css: ['~/assets/css/tailwind.css'],
   vite: { plugins: [tailwindcss()] },
   shadcn: { componentDir: '~/components/ui' },
+  runtimeConfig: {
+    public: {
+      supabaseUrl: '',
+      supabaseKey: '',
+    },
+  },
   typescript: {
     strict: true,
   },
