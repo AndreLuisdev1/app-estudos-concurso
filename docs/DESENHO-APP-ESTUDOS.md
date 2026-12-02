@@ -1106,9 +1106,9 @@ Pesquisei a documentação atual do Codex, li o estado de hoje do repositório d
 
 ---
 
-### 19.4 Pendências da E1
+### 19.4 Validação da E1
 
-- Validar `supabase db push` em um projeto de teste autorizado. O provisionamento do projeto do app está previsto para a E15.
+- `supabase db push` aplicou as oito migrações no projeto autorizado para o teste. Uma consulta de leitura confirmou os quatro jobs e zero registros em provas, perfis, materiais, questões e lotes. A configuração de deploy segue na E15.
 
 ## 20. Fontes (consultadas em 02/12/2026, salvo indicação)
 - Supabase:
