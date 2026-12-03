@@ -31,7 +31,7 @@ npm run db:reset:vazio
 npm run db:test
 ```
 
-O teste roda 223 asserções pgTAP, que verificam o banco com SQL, em dois fusos de sessão (`UTC` e `Pacific/Kiritimati`). Também simula o cron, o agendador de tarefas do banco. O cenário vazio espera zero lotes e zero chamadas. Com material fictício, o cenário espera um lote de 20 tarefas e uma chamada a `gerar-questoes`.
+O teste roda 239 asserções pgTAP, que verificam o banco com SQL, em dois fusos de sessão (`UTC` e `Pacific/Kiritimati`). Também simula o cron, o agendador de tarefas do banco. O cenário vazio espera zero lotes e zero chamadas. Com material fictício, o cenário espera um lote de 20 tarefas e uma chamada a `gerar-questoes`.
 
 Sem Docker, rode `bash testes-locais/testar.sh` em uma instância dedicada de PostgreSQL 17 com as extensões pgvector e pgTAP e o comando `pg_prove`. Use um superusuário local com acesso pelo socket Unix (por padrão, `/var/run/postgresql`). No Windows, use o WSL com o PostgreSQL instalado nele.
 
@@ -82,12 +82,18 @@ Rode os comandos abaixo na raiz do repositório. O npm executa a versão fixa do
 
 ```bash
 npm exec --yes --package=deno@2.9.6 -- deno check --frozen --config supabase/functions/deno.json supabase/functions/ingestao/index.ts
-npm exec --yes --package=deno@2.9.6 -- deno test --frozen --config supabase/functions/deno.json --allow-read=prompts/ocr.md supabase/functions
+npm exec --yes --package=deno@2.9.6 -- deno test --frozen --config supabase/functions/deno.json "--allow-read=prompts/ocr.md,esquemas" --allow-net=127.0.0.1 supabase/functions
 ```
 
 O `FakeAdapter` simula os provedores de IA no teste do fluxo, desde o OCR pendente até o material pronto. Os testes também verificam a espera indicada pelo cabeçalho `Retry-After` quando a API responde com limite de cota e a rejeição de chamadas sem o cabeçalho `x-cron-secret` válido. A suíte usa respostas fictícias e roda sem chaves de provedor.
 
 Quando publicada, a função usará os planos gratuitos previstos no desenho. O Gemini transcreve a imagem em texto puro. O modelo `bge-m3` do Cloudflare Workers AI converte trechos de texto em vetores para busca por similaridade. A chamada ao Cloudflare usa o formato da API de embeddings da OpenAI. O deploy remoto está previsto para a E15.
+
+## Testar os provedores e as cotas
+
+O comando `deno test` acima também roda os testes da E8. O `FakeAdapter` simula a troca de modelo, o adiamento por falta de cota e a nova tentativa quando o provedor devolve JSON inválido. Os testes de JSON de Gemini, Groq, OpenRouter e Z.ai usam um servidor HTTP local. Os testes de OCR e embeddings simulam o `fetch`. A suíte usa respostas fictícias e roda sem chaves de provedor.
+
+Os arquivos de `esquemas/` definem os campos e tipos aceitos nas respostas em JSON. O Zod valida as respostas na Edge Function. Nos testes, o Ajv valida os mesmos exemplos com os arquivos de origem e confere se o resultado coincide com o do Zod. Ao alterar um contrato em `esquemas/`, rode `node scripts/gerar-esquemas-edge.mjs` para atualizar a cópia usada pela Edge Function. Depois, rode os testes Deno.
 
 ## Testar as telas
 

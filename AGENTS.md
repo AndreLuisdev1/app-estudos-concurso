@@ -56,6 +56,7 @@ Gerenciador de pacotes: **npm** (como no projeto da Rachel; a v1.1 do desenho di
 
 ## IA (Edge Functions)
 
+- A base inicial vem de lotes privados preparados pelo André no ChatGPT. O app valida as fontes e o admin aprova cada questão. Os modelos gratuitos sugerem reposições com exemplos já aprovados (§9 do desenho, decisão D17). Lotes reais ficam fora do repositório.
 - Interface em `anexos/provedores.ts` (vira `supabase/functions/_shared/provedores/`). Trocar de modelo é mudar linha em `provedores_modelo`, não código.
 - Toda resposta de modelo é validada com Zod gerado do JSON Schema da etapa, mesmo quando o provedor promete saída estruturada. Uma nova tentativa em JSON inválido; depois erro.
 - Prompt e esquema mudam juntos e são versionados (`versao_prompt`). Skill: `$prompt-e-esquema`. Provedor novo: `$provedor-ia`.

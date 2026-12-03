@@ -1,6 +1,6 @@
 # Desenho técnico: App de Estudos para Concurso ("Estudos da Julia")
 
-> **Versão 1.2, 02/12/2026 (horário de Brasília).** Autor: assistente do André. Destino: Codex (implementação).
+> **Versão 1.3, 03/12/2026 (horário de Brasília).** O banco inicial vem de lotes privados preparados pelo André no ChatGPT. A reposição gratuita é opcional. As regras de publicação estão na §9 e as etapas na §15.
 > Documento autossuficiente. Os anexos estão na mesma pasta (ver §0.2).
 > **O que mudou na v1.1** (respostas do André às perguntas P1–P6): o app nasce **sem prova e sem materiais** e funciona assim
 > (estados vazios, onboarding do curador, cron que não faz nada sem material); limite de **20 questões novas por dia** e
@@ -38,9 +38,9 @@
 | `.agents/skills/` | Skills do projeto (`migracao-banco`, `tela-com-estado-vazio`, `provedor-ia`, `prompt-e-esquema`, `encerrar-etapa` com conferidor de repositório público) e as 2 skills oficiais do Supabase copiadas (MIT) |
 | `.codex/` | `config.toml` (MCPs gratuitos, sem segredo), `rules/estudos.rules` (comandos que pedem aprovação) e `agents/documentador.toml` |
 | `docs/AMBIENTE-DEV.md`, `docs/skills-de-terceiros.md` | Guia do ambiente (Codex, MCPs, plugins, mapa Claude→Codex) e origem e licença das skills de terceiros |
-| `supabase/migrations/*.sql` | 9 migrações (base do banco e correção da ativação via API). Sem dados de prova |
+| `supabase/migrations/*.sql` | 10 migrações (base do banco, ativação via API e cotas de IA). Sem dados de prova |
 | `supabase/seed-dev.sql` | Prova **de exemplo** para desenvolvimento local, sem dados pessoais. **Nunca em produção** |
-| `supabase/tests/*.sql` + `fixtures_base.psql` + `fixtures.psql` | 12 arquivos pgTAP, **223 asserções** (banco vazio, onboarding e gamificação incluídos) |
+| `supabase/tests/*.sql` + `fixtures_base.psql` + `fixtures.psql` | 13 arquivos pgTAP, **239 asserções** (inclui banco vazio, onboarding, gamificação e cotas) |
 | `testes-locais/` | Stub do Supabase, `aplicar.sh` (banco vazio; `SEED=dev` aplica o seed), `testar.sh`, `cron-vazio.sql`, `cron-com-material.sql`, `edital-exemplo.sql`, `volume.sql` (precisa de `SEED=dev`), `saida/` (resultados, esquema gerado) |
 | `prompts/*.md` | Prompts iniciais: gerador, respondedor, auditor, estruturação de provas, OCR |
 | `esquemas/*.schema.json` | JSON Schema (2020-12) de cada saída de modelo |
@@ -57,7 +57,7 @@ da banca, todas baseadas em material confiável e com a fonte indicada, e acompa
 
 **Solução.** Um PWA de uso pessoal com três abas:
 - **Materiais:** biblioteca de PDFs curados à mão, com ingestão para RAG.
-- **Questões:** questões geradas em lote, auditadas por 3 modelos e por código, mais as questões reais de provas anteriores. Aqui
+- **Questões:** banco inicial preparado no ChatGPT, sugestões de reposição dos modelos gratuitos e questões oficiais de provas anteriores. Aqui
   mora a **gamificação** no estilo Duolingo (meta diária, sequência de dias, XP, níveis, conquistas e o "Treino" das erradas).
 - **Gráficos:** desempenho por assunto do edital.
 
@@ -65,18 +65,16 @@ da banca, todas baseadas em material confiável e com a fonte indicada, e acompa
 - **Custo zero absoluto.** Só planos gratuitos, sem cartão cadastrado onde houver cobrança automática (decisão D5).
 - **Genérico.** A entidade `prova` tem banca, cargo, formato, edital (árvore de assuntos), materiais e provas anteriores. Trocar
   de concurso é cadastrar outra prova e subir materiais, sem mudar código.
-- **Confiança acima de volume.** Uma questão só chega à Julia se o gerador e o respondedor cego concordarem, o auditor aprovar e
-  **todas as citações existirem literalmente no material** (checado por código).
+- **Qualidade das questões geradas.** O código localiza as citações nos materiais. O André confere o gabarito e as alternativas antes de liberar cada questão para a Julia.
 - **Privado.** Só a Julia (estudante) e o André (admin/curador) entram. Sem cadastro público.
 - **Nasce vazio.** Sem prova, sem edital e sem materiais, o app abre, mostra estados vazios claros e guia o curador pelo
   onboarding (§11.4). Enquanto não houver material pronto, **o cron não faz nada** (não gasta cota nem invocação).
 - **Simples e barato na gamificação.** Tudo é calculado no banco por uma linha de progresso por usuário. Sem notificação push
   na v1: o lembrete aparece dentro do app (§7.7).
 
-**Dentro da v1:** as 3 abas, ingestão com OCR, geração em lote com pré-carga (etapa posterior, depende dos materiais),
+**Dentro da v1:** as 3 abas, ingestão com OCR, importação privada de lotes, reposição opcional de questões por assunto,
 contestação, modo offline leve, **Treino** (refazer as que errei), **gamificação** (meta diária, limite de 20 novas por dia,
-sequência com proteção, XP, níveis, conquistas), onboarding do curador e estados vazios, área de admin (revisão de questões
-oficiais, provedores, fila).
+sequência com proteção, XP, níveis, conquistas), onboarding do curador e área de admin para revisar questões e acompanhar lotes e cotas.
 
 **Fora da v1 (D15 e P2):** revisão espaçada (SRS), simulado cronometrado, **notificações push** (só o lembrete dentro do app),
 ranking/amigos, loja de itens, discursivas, Certo/Errado na interface (o banco já suporta), lojas de aplicativos.
@@ -133,7 +131,7 @@ Nada no código é específico de uma banca. **Trocar de prova ou de banca é tr
 | **Formato** (nº de alternativas, certo/errado) | Editar `provas.formato` e `num_alternativas`; o gerador, o validador do banco e a tela leem daí |
 
 As questões **já geradas** continuam valendo (foram feitas a partir dos materiais, não da banca). Se o estilo mudar muito, o
-admin pode retirar as geradas de um assunto e deixar o estoque repor.
+admin pode retirar as geradas de um assunto e importar um novo lote ou habilitar a reposição.
 
 ---
 
@@ -163,13 +161,13 @@ admin pode retirar as geradas de um assunto e deixar o estoque repor.
 | RF-35 | **Treino:** refazer as questões cuja última resposta foi errada; sem teto diário; XP reduzido para não virar "farm" | estudante |
 | RF-36 | **Lembrete dentro do app** (sem push): faixa "falta pouco para a meta" quando a sequência está em risco | estudante |
 | RF-40 | **Admin:** importar ou editar o edital (árvore de assuntos), configurar a prova (alternativas, estoque mínimo, lote, estilo, meta e teto diário) | admin |
-| RF-44 | **Onboarding do curador** (`/admin/onboarding`): criar a prova → importar o edital → enviar materiais → acompanhar a ingestão → provas anteriores e gabarito → acompanhar a pré-carga. O passo atual vem de `estado_onboarding()` | admin |
+| RF-44 | Onboarding do curador (§11.4). Depois do edital e dos materiais, o André importa e revisa a base inicial e acompanha a cobertura por assunto | admin |
 | RF-41 | Admin: ver a fila de geração, os lotes, o uso de cota por provedor e os logs de execução. Pausar ou retomar a geração | admin |
 | RF-42 | Admin: ligar ou desligar provedores e ajustar prioridade e limites sem deploy | admin |
-| RF-43 | Admin: revisar as questões oficiais extraídas (aprovar, corrigir texto ou assunto, retirar) | admin |
-| RF-50 | Geração em **lotes de 20** (configurável) por cron, mantendo o estoque mínimo por assunto-folha. **Só roda com prova ativa e material pronto** (mínimo de trechos em `configuracoes.trechos_minimos_para_gerar`). A pré-carga é uma etapa posterior, que começa quando houver material (§13.2) | sistema |
+| RF-43 | Importar lotes privados, conferir geradas com a fonte e revisar oficiais com o caderno e o gabarito. Só o admin aprova | admin |
+| RF-50 | Reposição gratuita opcional em lotes configuráveis. Com a reposição ligada, prova ativa, edital e material pronto, priorizar assuntos fracos ou com poucas inéditas. As sugestões entram em revisão (§9) | sistema |
 | RF-53 | Sem prova ativa, sem material ou sem edital, **o cron não abre lote, não cria tarefa e não chama Edge Function** (testado, §16) | sistema |
-| RF-51 | Pipeline de 3 modelos + verificação de citações por código (§9) | sistema |
+| RF-51 | Validar formato, gabarito, duplicatas e citações no material da prova. Só questões aprovadas entram no estudo (§9.2) | sistema |
 | RF-52 | Retomada automática quando a cota ou o tempo estoura (fila com checkpoint por etapa) | sistema |
 
 ## 4. Requisitos não funcionais
@@ -215,10 +213,11 @@ flowchart LR
   end
   subgraph IA["APIs gratuitas"]
     GEM["Gemini API\n(gerador, OCR, estruturação)"]
-    GRQ["Groq\n(respondedor, auditor)"]
+    GRQ["Groq\n(candidato à reposição)"]
     ZAI["Z.ai GLM Flash\n(reserva, após avaliação)"]
     ORT["OpenRouter :free\n(reserva)"]
   end
+  GPT["ChatGPT do André"] -- "lote JSON importado pelo admin" --> PWA
   PWA -- HTTPS --> WK
   PWA -- supabase-js --> AUTH & API & ST
   API --> PG
@@ -283,9 +282,8 @@ app-estudos-concurso/
 ### 6.2 Escolha final (configurável em `provedores_modelo`)
 | Papel | Principal | Reservas (em ordem) | Por quê |
 |---|---|---|---|
-| **Modelo 1 — Gerador** | Gemini `gemini-3.5-flash-lite` (família Google) | — (o Gemini Flash dá só ~20/dia; usar à mão se a qualidade do Lite não bastar) | Melhor português entre os grátis, JSON Schema nativo e 500 RPD, sobra para ~40–60 gerações por dia. A geração é a etapa que mais exige escrita natural no estilo da banca |
-| **Modelo 2 — Respondedor cego** | Groq `openai/gpt-oss-120b` (OpenAI open-weights) | Groq `qwen3.8-27b`; Groq `gpt-oss-20b`; Z.ai `glm-4.7-flash` (após avaliação); OpenRouter `:free` | Família diferente do gerador. Raciocínio forte, sem treino com os dados |
-| **Modelo 3 — Auditor** | Groq `qwen/qwen3.8-27b` (Alibaba) | Z.ai `glm-4.7-flash` (Zhipu) após avaliação; Groq `gpt-oss-20b` (só se não for o mesmo modelo do respondedor); OpenRouter `:free` | Terceira família. `escolher_modelo()` evita as famílias já usadas na tarefa |
+| **Banco inicial** | ChatGPT na assinatura pessoal que o André já tem | Lotes importados pelo admin | Geração manual fora do app, sem chave de API ou assinatura necessária para estudar |
+| **Sugestões de reposição** | Gemini Flash-Lite | Provedores gratuitos avaliados na E10 | Um gerador por sugestão. O André decide o que publicar após conferir a fonte |
 | **OCR** | Gemini Flash-Lite até confirmar o Gemma 4 (na migração `000700` o `gemma-4` está **desligado**; ativar quando o ID e o suporte a imagem forem confirmados) | Gemma 4; Z.ai `glm-4.6v-flash` (após teste) | Cota própria (14.400 RPD observado) para não competir com o gerador |
 | **Estruturação de provas anteriores** | Gemini Flash-Lite | — | Uso pontual |
 | **Embeddings** (decidido, P3) | Cloudflare `@cf/baai/bge-m3` (1024 dim) | Gemini Embedding 2 com `output_dimensionality=1024` (troca exige reprocessar tudo) | Volume, retenção zero e mesma dimensão nos dois |
@@ -297,9 +295,7 @@ prompts, o que é exatamente "evaluation". O banco reforça isso: `provedores_mo
 constraint `producao_so_se_permitido` impede ativá-la no cron.
 
 **Chineses:**
-- Só a **Z.ai** tem cota gratuita permanente utilizável de fora da China. **Decisão do André (P4): sim, GLM-4.7-Flash como
-  reserva**, de respondedor/auditor (e o GLM-4.6V-Flash de OCR), **ativada só se passar na avaliação em pt-BR** (§6.4). Até lá
-  fica `ativo = false` na migração `000700`. O modelo é pequeno (3B parâmetros ativos).
+- A Z.ai continua como candidata a reserva (P4), para reposição ou OCR conforme o modelo. O André pode ativá-la após avaliar a tarefa correspondente em português (§6.4).
 - Alibaba (crédito de 90 dias que vira cobrança automática) fica de fora por risco de cobrança, contra a D5.
 - DeepSeek, Kimi e MiniMax ficam de fora por não terem cota grátis.
 - SiliconFlow fica de fora: só US$ 1 no site internacional, e o grátis exige documento chinês.
@@ -309,7 +305,10 @@ constraint `producao_so_se_permitido` impede ativá-la no cron.
 - Interface `ProvedorLLM` / `ProvedorEmbedding` em `anexos/provedores.ts`, com três adaptadores: Gemini, OpenAI-compatível
   (Groq, OpenRouter, Z.ai, NVIDIA) e Cloudflare.
 - A seleção é feita pelo banco: `escolher_modelo(etapa, familias_a_evitar, tokens)`. O contador é atômico: `reservar_cota()`
-  antes da chamada e `registrar_execucao()` depois (ajusta os tokens reais e grava `bloqueado_ate` em caso de 429/Retry-After).
+  inclui chamadas em andamento no limite por minuto. `registrar_execucao()` ajusta os tokens reais e mantém o maior
+  `bloqueado_ate` em caso de 429/Retry-After, inclusive na virada do dia.
+- A seleção pode excluir os modelos já tentados após uma falha transitória. Se a cota não permitir chamar um provedor,
+  a tarefa volta à fila para a próxima disponibilidade.
 
 ### 6.4 Avaliação em português para ativar uma reserva (Z.ai e outras) — etapa E10
 O harness (`scripts/avaliar-modelos`) roda o candidato nos **mesmos casos** do modelo principal e gera um relatório. **Os
@@ -317,8 +316,7 @@ limiares abaixo são critérios de projeto (não vêm de fonte)**; o André pode
 
 | Papel testado | Conjunto | Passa se… |
 |---|---|---|
-| Respondedor | ≥ 40 questões **oficiais com gabarito** (os cadernos de provas anteriores já enviados) | acerto **≥ o do respondedor principal menos 5 pontos percentuais** e 100% das saídas válidas no esquema JSON (com no máximo 1 retentativa) |
-| Auditor | as mesmas 40 oficiais + 20 questões com erro **plantado** (alternativa correta trocada, citação inventada) | pega **≥ 80%** dos erros plantados e **não reprova mais de 20%** das oficiais corretas |
+| Gerador de reposição | Mesmos assuntos e trechos, com exemplos aprovados da base do GPT e oficiais de referência | O André compara a proporção aproveitável e o tempo de revisão com o gerador principal. Registra erros de gabarito, ambiguidade, fonte insuficiente e repetição antes de decidir |
 | OCR (GLM-4.6V-Flash) | 20 páginas de PDF escaneado em pt-BR | taxa de caracteres corretos **≥ a do Gemini Flash-Lite** (comparação lado a lado) e acentuação preservada |
 
 Se passar: o André liga em `provedores_modelo` (`ativo = true`, tela Admin) como **reserva**, nunca como principal. Se não
@@ -421,7 +419,7 @@ Detalhes:
   - `assuntos_mais_fracos(prova, min_respostas, limite)`
   - `resumo_estudo` (totais; sequência e meta vêm de `estado_do_dia`), `estoque_por_assunto`
   - `salvar_paginas`, `finalizar_extracao`, `reprocessar_material`
-- **Pipeline (service_role):**
+- **Pipeline nas migrações existentes (service_role).** A E9 adapta a abertura dos lotes e a publicação à revisão da §9.2.
   - `buscar_trechos`, `verificar_citacao`, `exemplos_estilo`
   - `escolher_modelo`, `reservar_cota`, `registrar_execucao`
   - `abrir_lote_se_necessario` (só abre com prova ativa, edital, déficit **e trechos suficientes**), `criar_tarefas_do_lote`, `reivindicar_tarefa`
@@ -545,74 +543,32 @@ Limites relevantes:
 
 ---
 
-## 9. Pipeline de geração e auditoria
+## 9. Banco inicial e reposição de questões
 
-### 9.1 Ciclo
-- **Abertura de lotes.** O job `abrir-lotes` (a cada 15 min) chama `abrir_lote_se_necessario(prova)` quando:
-  - não há lote aberto;
-  - a soma dos déficits por folha é maior que 0;
-  - a prova está ativa e com geração ligada (`ativa` e `geracao_ativa`);
-  - **há material pronto:** pelo menos `configuracoes.trechos_minimos_para_gerar` trechos com embedding na prova (padrão 50,
-    parâmetro de projeto). Sem isso o job não faz nada: **banco vazio, ou prova sem material, não gasta cota nem invocação**.
+### 9.1 Como preparar o banco inicial
 
-  O lote nasce com **alvo = 20** (`tamanho_lote`) e `max_tentativas = 40`. As 20 tarefas são distribuídas em **round-robin
-  entre as folhas com déficit**, priorizando a folha com pior taxa suavizada da estudante e depois o maior peso no edital.
-  Sem nenhuma resposta ainda, o tipo é `precarga`; depois, `reposicao`. É o mesmo mecanismo.
-- **Execução.** O job `gerar-questoes` roda a cada minuto e **só invoca a Edge Function se houver tarefa pronta** (economiza
-  invocações). A função trabalha por no máximo 110 s. Em loop: `reivindicar_tarefa()` (lease de 170 s), executa **uma etapa**,
-  `salvar_etapa()` (checkpoint) e segue para a próxima etapa ou tarefa.
-- **Retomada.**
-  - Timeout ou queda: o lease vence e outra invocação retoma da etapa salva.
-  - 429 ou cota: `adiar_tarefa(até reset/Retry-After)`, que não conta como tentativa.
-  - Erro de saída inválida: 1 nova tentativa com a mensagem de erro do Zod; se falhar de novo, `descartar_tarefa`.
+Com a prova confirmada, o edital e os materiais disponíveis, o André seleciona assuntos-folha e trechos identificados por material e página. Na conversa do ChatGPT, pede um lote em JSON no formato da importação. A assinatura pessoal serve para produzir esse arquivo fora do app. O estoque aprovado continua disponível depois que a assinatura acabar.
 
-### 9.2 Etapas de uma tarefa
-```mermaid
-flowchart TD
-  R["1. recuperação\nquery = caminho do assunto + descrição\n(embedding bge-m3)\nbuscar_trechos k=6\n+ exemplos_estilo n=3"] --> G
-  G["2. GERADOR (Gemini Flash-Lite)\nprompts/gerador.md → gerador.schema.json"] -->|recusa| D1[descartar]
-  G --> V1["2b. código: valida esquema,\nnº alternativas, gabarito,\ncitações do gerador (verificar_citacao)\n+ embaralha alternativas"]
-  V1 -->|citação falsa / inválida| D1
-  V1 --> RESP["3. RESPONDEDOR cego (Groq gpt-oss-120b)\nquestão embaralhada + mesmos trechos\n+ 3 trechos novos (busca pelo enunciado)"]
-  RESP --> V2["3b. código: resposta == gabarito?\noutras_defensaveis vazio?\ncitações do respondedor verificadas?"]
-  V2 -->|não| D1
-  V2 --> A["4. AUDITOR (Groq qwen3.8-27b,\nfamília ≠ das anteriores)\nauditor.schema.json"]
-  A --> V3{"veredito=aprovar\n∧ todos critérios true\n∧ gabarito_auditor == gabarito"}
-  V3 -->|não| D1
-  V3 -->|sim| P["5. publicar_questao\n(revalida TODAS as citações no banco)\n→ status aprovada"]
-  D1 --> RP["fechar_ou_repor:\nnova tarefa se tentativas < 40"]
-```
+O primeiro lote é um piloto. Como referência de planejamento, começar com cerca de 30 questões em dois ou três assuntos. Anotar quantas chegaram à aprovação, por que as demais foram recusadas e quanto tempo a revisão levou. O André usa o resultado para ajustar o pedido e decidir o volume dos lotes seguintes e a cobertura desejada por assunto.
 
-**Regra de aprovação (implementada em código, não em IA).** Publica somente se:
-1. a saída do gerador é válida, com `status = ok`;
-2. o respondedor responde a mesma letra que o gerador (depois do embaralhamento), com `outras_defensaveis` vazio e resposta
-   diferente de `NENHUMA`;
-3. o auditor dá `aprovar`, os 8 critérios são `true` e `gabarito_auditor` é igual ao gabarito;
-4. **todas** as citações do gerador e do respondedor existem literalmente (normalizadas) na página indicada ou nas vizinhas.
-   O `publicar_questao` revalida no banco.
+Para aproveitar o mês de Plus, o André pode preparar e guardar lotes no próprio PC assim que tiver os materiais e o formato de importação da E9, mesmo que o admin ainda esteja em desenvolvimento. Usar o código do assunto, uma identificação estável do material e a página do PDF para que a importação consiga localizar a fonte após o deploy. A carga e a liberação do estoque para a Julia acontecem na E16.
 
-Qualquer falha descarta. **Não há "consertar"**: a tarefa morre e o lote cria outra, enquanto houver tentativas.
+### 9.2 Importação, revisão e publicação
 
-**Detalhes que evitam vícios:**
-- **Embaralhamento:** o código reordena as alternativas (Fisher–Yates, `crypto.getRandomValues`) e remapeia o gabarito. A
-  distribuição de letras fica uniforme e o respondedor não herda a posição escolhida pelo gerador. Se alguma alternativa
-  remeter às outras ("todas as anteriores", "A e B"), não embaralha e descarta (o prompt proíbe esse tipo de alternativa).
-- **Citação → página:** o modelo cita `trecho_id` + texto. O código procura o texto nas páginas `pagina_inicio..pagina_fim`
-  do trecho e grava a página exata. Isso é testável por unidade (`citacoes.ts`).
-- **Não repetir:** o gerador recebe os enunciados existentes da folha (até 15, truncados) e o banco barra duplicata exata por
-  `hash_conteudo`. Duplicatas por similaridade ficam para a v2 (§17).
-- **Temperaturas:** gerador 0,7; respondedor e auditor 0 (ou a mínima aceita pelo provedor).
-- **Estimativa de tokens** (`configuracoes.tokens_estimados`): gerador 7.000, respondedor 3.500, auditor 4.500. Recalibrar com
-  as médias reais de `execucoes_modelo` (etapa E16).
+1. O admin seleciona a prova e importa o arquivo privado. O contrato versionado identifica o assunto e traz enunciado, alternativas, gabarito, justificativa e pelo menos uma citação literal com material e página. O servidor registra a procedência (lote do ChatGPT ou reposição) e preserva a distinção entre questões geradas e oficiais.
+2. O servidor confere o esquema, o assunto-folha da prova, o número de alternativas, a validade do gabarito e cada citação no material indicado. A importação informa o resultado por item. Itens inválidos ficam fora do estoque. Reenviar o mesmo lote não duplica questões nem reabre itens contestados ou retirados.
+3. As questões geradas válidas entram em `em_revisao`. O André lê o trecho na página, verifica se ele sustenta a justificativa e se apenas uma alternativa é defensável. Pode corrigir e validar de novo, aprovar ou retirar. A aprovação revalida a versão revisada no servidor. Somente questões aprovadas ficam disponíveis para a Julia, inclusive no pacote offline.
+4. As oficiais seguem a §8. O código associa o gabarito ao número da questão do caderno, respeita anulações e conserva a origem oficial. Depois da revisão, as oficiais participam do estudo e do modo **Prova real**. A contestação continua retirando a questão do estoque definitivamente.
 
-### 9.3 Prompts e esquemas
-- Prompts: `prompts/gerador.md`, `respondedor.md`, `auditor.md`, `estruturacao.md`, `ocr.md` (versão v1, em pt-BR).
-- Esquemas: `esquemas/*.schema.json`, validados com o validador Draft 2020-12, com exemplos positivos e negativos (§19.2).
-- Na Edge Function, converter cada esquema em Zod (ou validar com Ajv) e **sempre validar** a resposta, mesmo quando o provedor
-  promete saída estruturada:
-  - Gemini: `responseMimeType: application/json` + `responseJsonSchema`.
-  - Groq e Z.ai: `response_format` json_schema quando o modelo suportar; senão `json_object`. A confirmar por modelo.
-- Versionar os prompts: guardar `versao_prompt` em `tarefas_geracao.estado`, para comparar taxas de aprovação entre versões.
+### 9.3 Reposição pelos provedores gratuitos
+
+O André pode ligar a reposição depois de avaliar o piloto. O cron só abre lote com a reposição habilitada, prova ativa, edital, material pronto com trechos suficientes e déficit de inéditas. A fila prioriza os assuntos de pior desempenho e os de menor estoque, levando em conta as sugestões já pendentes de revisão para não pedir o mesmo lote repetidamente. Sem desempenho registrado, usa o estoque e os pesos do edital.
+
+O gerador recebe os trechos do assunto, exemplos aprovados da base inicial para orientar a escrita e, quando houver, questões oficiais como referência de estilo (§10). São exemplos incluídos no prompt. O gerador produz uma sugestão inédita, registra a versão do prompt e passa pela mesma validação e revisão da importação. Cota esgotada adia a tarefa, e uma interrupção retoma do último ponto salvo. A estudante pode usar o estoque enquanto a reposição estiver pausada.
+
+### 9.4 Transição do banco existente
+
+Na E9, uma migração nova ajustará a publicação, as permissões e os jobs do fluxo anterior. Hoje `publicar_questao` recebe uma tarefa de geração e a configuração inicial de `geracao_ativa` permite abrir lotes automaticamente. O novo fluxo precisa gravar pendências, reservar a aprovação ao admin e deixar a reposição desligada até a escolha dele, inclusive nas provas existentes. Preservar questões, respostas, contestações e histórico. O contrato da importação e o esquema do gerador terão exemplos fictícios para os testes. Os antigos prompts de respondedor e auditor ficam como registro do desenho anterior.
 
 ---
 
@@ -630,9 +586,9 @@ Qualquer falha descarta. **Não há "consertar"**: a tarefa morre e o lote cria 
    - % de caso clínico (heurística: idade/sexo/"paciente" no enunciado).
 
    Mostrar a comparação num card do admin para o André ajustar `estilo_banca`.
-4. **Auditor** tem o critério `estilo_compativel_com_a_banca`, comparando com os mesmos exemplos.
+4. Na revisão, o André compara o estilo com as oficiais e seleciona questões aprovadas da base do GPT para exemplificar boas alternativas e justificativas na reposição.
 5. **Sem provas anteriores ainda:** o gerador roda com o few-shot vazio, e o card do admin avisa "sem exemplos da banca —
-   qualidade de estilo reduzida". **Recomendação: subir pelo menos 2 cadernos com gabarito antes da pré-carga.**
+   qualidade de estilo reduzida". Quando houver cadernos com gabarito, começar pelos da mesma banca.
 6. **Estilo provisório (P6):** enquanto não houver cadernos da banca real, os **cadernos da Funcamp** (Unicamp) servem de
    referência. O card do admin mostra "estilo vem de: Funcamp (provisório)" a partir de `materiais.banca`. Ao chegar o material da
    banca real, desmarcar `estilo_referencia` nos antigos (procedimento em §2.4). O `exemplos_estilo()` já respeita a marca (teste 08).
@@ -648,7 +604,7 @@ Qualquer falha descarta. **Não há "consertar"**: a tarefa morre e o lote cria 
   - `/questoes` (fila de estudo e **card do dia**), `/questoes/[id]` (resposta e referências)
   - `/graficos`
   - `/conquistas` (XP, nível, sequência, conquistas; aberta pelo card do dia)
-  - `/admin` (revisão de oficiais, fila e lotes, provedores, uso, card de estilo) e **`/admin/onboarding`** (§11.4)
+  - `/admin` (importação de lotes, revisão de geradas e oficiais, fila, provedores, uso e estilo) e **`/admin/onboarding`** (§11.4)
 - **Navegação:** barra inferior com 3 abas (Materiais · Questões · Gráficos), mais o ícone de admin só para quem é admin.
 - **Card do dia (topo de Questões)**, vindo de `estado_do_dia()`:
   - anel com `respondidas_hoje / meta`;
@@ -689,15 +645,15 @@ A tela decide o que mostrar com `estado_onboarding()` e `estado_do_dia()`. **Nen
 | Materiais | Material em ingestão / com erro | Barra de estado por etapa; erro com o motivo e botão "Reprocessar" |
 | Questões | Prova sem edital | "O edital ainda não foi cadastrado." (admin: botão para importar) |
 | Questões | Edital sem material pronto | "Aguardando os materiais." (admin: próximo passo do onboarding) |
-| Questões | Material pronto, estoque ainda zero | "Estamos preparando suas questões (pré-carga em andamento): X de Y prontas." Mostra o progresso (`estoque_gerado` / meta) |
+| Questões | Material pronto, estoque ainda zero | “Ainda não há questões aprovadas.” Para o admin, mostrar a ação de importar um lote ou revisar os itens pendentes |
 | Questões | Modo **Treino** sem erradas | "Nada para revisar. Você não tem questões erradas pendentes." |
 | Questões | Modo **Prova real** sem oficiais | "Ainda não há provas anteriores." (admin: link para subir) |
 | Questões | Teto do dia atingido | Mensagem da §11.1 |
-| Questões | Estoque de **novas** acabou | "Você respondeu todas as questões disponíveis. Novas estão a caminho." |
+| Questões | Estoque de **novas** acabou | “Você respondeu todas as questões disponíveis.” Oferecer Treino se houver erradas e indicar os cadernos disponíveis em Prova real |
 | Gráficos | Sem respostas | Esqueletos dos gráficos com "Responda algumas questões para ver seu desempenho." (sem divisão por zero) |
 | Conquistas | Sem conquistas | Catálogo em cinza (bloqueadas) com a regra de cada uma |
 | Card do dia | Sem prova | Meta padrão (20), sequência 0, nível 1, lembrete `comece_hoje` (já é o que a RPC devolve) |
-| Admin | Sem lotes/execuções | "Nenhum lote ainda. O cron só começa quando houver material pronto." |
+| Admin | Sem lotes/execuções | “Nenhum lote importado.” Oferecer importação quando houver edital e material pronto e mostrar se a reposição está ligada |
 
 Testes Playwright: uma suíte "banco vazio" abre **todas** as rotas com o banco recém-migrado (sem seed) e verifica que cada uma
 mostra o estado vazio esperado, sem erro no console (`npm run test:e2e -- --project=vazio`).
@@ -721,10 +677,10 @@ e podem ser reabertos.
 | `enviar_materiais` | Atalho para a aba Materiais com explicação dos tipos e **dica de subir primeiro 2 provas anteriores com gabarito** | CRUD de materiais |
 | `aguardar_ingestao` | Lista dos materiais com a etapa de cada um | — |
 | `corrigir_materiais` | Todos os materiais deram erro: mostra o erro e oferece reprocessar ou trocar o arquivo | `reprocessar_material` |
-| `aguardar_precarga` | Progresso da pré-carga: estoque / meta, lotes abertos, taxa de aprovação, estimativa de dias | Leitura |
-| `pronto` | Checklist final para entregar o app à Julia (estoque cheio, oficiais revisadas, backup feito) | — |
+| `aguardar_precarga` | Importar o lote privado, revisar as questões com suas fontes e consultar aprovadas e pendentes por assunto | Admin |
+| `pronto` | Conferir a cobertura do estoque aprovado, as oficiais revisadas e o backup | Admin |
 
-A **pré-carga não é um passo de código**: ela começa sozinha (cron) quando o primeiro material fica pronto e é acompanhada aqui.
+O estoque inicial pode ser preparado e liberado com a reposição desligada. A aprovação de questões oficiais independe da conclusão do lote do ChatGPT.
 
 ---
 
@@ -756,39 +712,17 @@ O modo "prova real" e as questões oficiais contam junto. O filtro por origem en
 | GitHub Actions (repositório **privado** de backup) | **US$ 12/mês de uso incluído** no GitHub Free (docs.github.com/en/billing/concepts/product-billing/github-actions); runner Linux de 2 núcleos custa US$ 0,006/min. **Sem forma de pagamento cadastrada, o uso é bloqueado ao esgotar** (não há cobrança) | 1 job semanal de poucos minutos | Folga grande; **não cadastrar cartão** |
 | GitHub Actions (repositório **público** do app) | Runners padrão **gratuitos** em repositório público (mesma página) | CI | OK |
 | GitHub Releases | Cada arquivo < 2 GiB; sem limite do total (docs.github.com/en/repositories/releasing-projects-on-github/about-releases) | 1 dump cifrado por semana | OK |
-| Gemini Flash-Lite | ~500 RPD / 15 RPM (observado) | 40–80 gerações + estruturação + OCR de reserva | OK |
-| Groq (por modelo) | 1.000 RPD, **200 k TPD**, 8 k TPM | Gargalo: auditor ~4,5 k tokens → ~40/dia; respondedor ~3,5 k → ~51/dia (margem de 90%) | Define o ritmo |
+| Gemini Flash-Lite | ~500 RPD / 15 RPM (observado) | OCR, estruturação e reposição quando ligada | Acompanhar cotas |
+| Groq (por modelo) | 1.000 RPD, 200 k TPD, 8 k TPM (pesquisa da §6.1) | Reserva sujeita à avaliação para reposição | Sem consumo na importação |
 | Cloudflare Workers AI | 10 k neurons/dia ≈ 9,3 M tokens de bge-m3 | Livro de 500 páginas ≈ 1.000 trechos × 350 ≈ 0,35 M tokens | ~25 livros/dia |
 | Cloudflare Workers (site) | 100 mil req/dia | Insignificante | OK |
 | OpenRouter `:free` | 50 req/dia | Reserva | — |
 
-### 13.2 Ritmo de geração e pré-carga (estimativa minha, a calibrar na E16)
-**A pré-carga é uma etapa posterior (E16): só começa quando houver material pronto e edital.** O código (E0–E15) é feito antes e
-não depende dela. Enquanto não houver material, o cron não faz nada (§9.1).
+### 13.2 Dimensionamento do estoque inicial
 
-- **Tentativas/dia ≈ 40** com o auditor principal (qwen3.8-27b, 180 k tokens ÷ 4,5 k). Com as reservas (gpt-oss-20b, Z.ai depois
-  de avaliado, OpenRouter) dá para ~60–80.
-- **Taxa de aprovação desconhecida.** Cenários: 40% (pessimista), 60% (médio), 75% (otimista). Respondedor e auditor só rodam
-  se a etapa anterior passou, o que poupa tokens.
-- **Aprovadas/dia:** 16 (40 × 40%), 24 (40 × 60%), até ~45–60 (com reservas, 75%).
-- **Fórmula da pré-carga:** `dias ≈ (nº de folhas × estoque_minimo) ÷ aprovadas_por_dia`.
+Para estimar dias de estudo, dividir as inéditas aprovadas disponíveis pelo consumo diário de novas. Por exemplo, 600 inéditas a 20 por dia rendem 30 dias. Usar o teto configurado enquanto não houver histórico e depois acompanhar o consumo observado. O Treino reaproveita questões já respondidas. Cada oficial conta uma vez no estoque de inéditas, mesmo quando também aparece em Prova real.
 
-| Edital | Alvo (10/folha) | Pessimista (16/dia) | Médio (24/dia) | Otimista (~50/dia) |
-|---|---|---|---|---|
-| Exemplo do seed (13 folhas) | 130 | ~8 dias | ~6 dias | ~3 dias |
-| Edital detalhado (35 folhas, a confirmar) | 350 | ~22 dias | ~15 dias | ~7 dias |
-
-- **Recomendação:** começar a pré-carga **pelo menos 3 semanas antes** de entregar o app. Se faltar tempo, baixar
-  `estoque_minimo_por_assunto` para 5 durante a pré-carga. As **questões oficiais** das provas anteriores (40 por caderno)
-  ficam disponíveis no primeiro dia.
-- **Consumo da Julia (P2): no máximo 20 questões novas por dia** (`limite_novas_dia`; o Treino reaproveita erradas e não
-  consome estoque). Isso encaixa no ritmo de produção: com 16 a 24 aprovadas/dia, a geração fica **em torno do consumo**.
-  - Estoque inicial necessário para `D` dias de estudo: `max(0, D × (20 − A))`, com `A` = aprovadas por dia.
-  - Exemplo (só ilustração, a data é desconhecida): `D = 60` dias → pessimista (A = 16): 240 questões de reserva; médio
-    (A = 24): 0, a produção cobre o consumo.
-  - Na prática vale o maior entre essa conta e o `estoque_minimo_por_assunto × folhas`, para ter variedade em todos os assuntos.
-- **Dias de estoque restantes** (card do admin) = `estoque ÷ min(20, média de novas dos últimos 7 dias)`.
-- **Prova real:** as oficiais também contam no teto de 20 por dia quando respondidas em modo `prova_real`.
+Na E16, o André decide o tamanho do banco a partir do piloto (§9.1), do tempo para revisar e da cobertura por assunto. Sugestões pendentes e projeções de reposição ficam fora da contagem. A importação e o estudo do estoque aprovado funcionam com os provedores de reposição desligados.
 
 ---
 
@@ -813,7 +747,8 @@ não depende dela. Enquanto não houver material, o cron não faz nada (§9.1).
 | Chaves de IA, `CRON_SECRET`, service_role | `supabase secrets set` (Edge) e Vault (cron) |
 | Token de deploy, senha do banco | GitHub Actions secrets |
 | PDFs, livros, apostilas, cadernos, gabaritos | Supabase Storage privado (e no PC do André) |
-| Questões geradas e oficiais, respostas, e-mails, UUIDs reais | Só no banco |
+| Lotes do ChatGPT, questões geradas e oficiais | Arquivos de importação no PC do André, fora do repositório. Conteúdo importado no banco privado |
+| Respostas, e-mails e UUIDs reais | Só no banco |
 | Dumps de backup | Destino privado (§14.4) |
 
 Medidas:
@@ -895,6 +830,8 @@ Pontos de projeto:
 
 ### 15.2 Etapas (E0–E16)
 
+**Retomada em 03/12/2026.** A E8 está em andamento. Ao retomar, concluir os adaptadores e as cotas para ingestão e reposição com os testes locais. A E9 começa pela importação privada e pela revisão no servidor. A reposição usa esse mesmo caminho antes de chegar ao estoque.
+
 Cada etapa termina com **commit + CI verde**. Testes obrigatórios por camada:
 - **Vitest:** lógica pura.
 - **pgTAP:** banco. `supabase test db`, ou `testes-locais/testar.sh` sem Docker.
@@ -903,25 +840,25 @@ Cada etapa termina com **commit + CI verde**. Testes obrigatórios por camada:
 
 Provedores de IA **sempre mockados** nos testes (`FakeAdapter`). Nenhum teste de CI chama API real.
 
-| # | Etapa | Entregáveis | Critérios de aceite / testes |
-|---|---|---|---|
-| E0 | **Repositório, ambiente e CI** | Repositório **público** no GitHub; Nuxt 4 SPA (`ssr:false`), TS strict, Tailwind v4, shadcn-vue, ESLint, Vitest, Playwright; **npm** e Node 22 (`package-lock.json`); copiar `AGENTS.md`, `.agents/`, `.codex/` e `docs/` desta pasta; scripts `lint`, `typecheck`, `test`, `build`, `test:e2e`, `db:start`, `db:reset`, `db:reset:vazio`, `db:test` (mesmos nomes do projeto da Rachel); `.gitignore` e `.env.example` dos anexos; `ci.yml` com o job **`verificar`** (`npm ci --ignore-scripts`, `npm audit --audit-level=high`, lint, typecheck, vitest, build, Playwright com axe, gitleaks). **Passos do André no GitHub:** ligar secret scanning e push protection, proteger a `main` (só por PR, check `verificar` obrigatório), não cadastrar cartão | `npm run build` gera estático; CI verde no PR da E0; gitleaks sem achados; nenhum `.env` versionado; `bash .agents/skills/encerrar-etapa/scripts/verificar-repo-publico.sh` dá "ok"; na pasta confiável o Codex lista as skills do projeto (`/skills`) e os 4 MCPs (`/mcp`; o `supabase_local` só com o stack no ar); `codex execpolicy check` recusa `git push --force` e pede aprovação para `supabase db push`; `npm audit` sem severidade alta |
-| E1 | **Banco** | Copiar `supabase/` desta pasta; `config.toml` com `[db.seed] sql_paths = ["./seed-dev.sql"]` (só local); script `db:test` (usa `testes-locais/testar.sh` se não houver Docker); job **`banco`** no CI como o da Rachel (Supabase local só com Postgres e Auth, roda `db:test`), **não obrigatório** até rodar uma vez no GitHub | **215/215** asserções pgTAP passando em 2 fusos de sessão, **com o banco vazio** (os testes criam o que precisam); `testar.sh` também roda `cron-vazio.sql` (0 lotes, 0 chamadas) e `cron-com-material.sql` (abre o lote de 20 e chama só `gerar-questoes`); `supabase db push` num projeto de teste sem erro |
-| E2 | **Auth + layout + estados vazios** | Login OTP/magic link, guarda de rota (sem perfil → "acesso não liberado"), barra de 3 abas, tema; componente `EstadoVazio`; composable `useEstadoApp()` (junta `estado_onboarding()` e `estado_do_dia()`); todas as telas já nascem com o estado vazio da §11.2 | Playwright, projeto **`vazio`** (banco recém-migrado, sem seed): cada rota mostra o estado vazio esperado e **zero erros no console**; usuário sem perfil não vê dados; axe sem violações sérias; 360 px ok |
-| E3 | **Onboarding do curador** | `/admin/onboarding` (§11.4): criar prova, `ativar_prova`, importar edital (`importar_edital`, com pré-visualização e erros legíveis), montar/editar a árvore | Vitest: validador do JSON do edital espelha as regras do SQL (código do filho, repetidos, lista vazia). Playwright: do banco vazio, o admin cria a prova e importa o edital de exemplo e o passo vira `enviar_materiais`; a estudante vê "sem prova" até a ativação; estudante recebe 42501 ao tentar importar |
-| E4 | **Materiais — CRUD + upload** | Lista, formulário (inclui `banca` e `estilo_referencia`), SHA-256, upload ao Storage, editar, excluir (Storage + linha), estados de ingestão | Vitest: hash e validação; Playwright com Supabase local: criar, editar, excluir; duplicado rejeitado; estado vazio da aba |
-| E5 | **Extração no navegador** | pdf.js: texto por página, detecção de página sem texto, render JPEG para `ocr-temp`, `salvar_paginas` em blocos, `finalizar_extracao`, retomada | Vitest com 2 PDFs de teste **gerados no teste** (um com texto, um só imagem; sem copyright): páginas e flags corretas |
-| E6 | **Lib de fatiamento + citações** | `fatiamento.ts` (alvo/sobreposição, parágrafo, cabeçalho/rodapé, questões de prova), `citacoes.ts` (normalização idêntica a `normalizar_texto` e localização da página), `embaralhar.ts` | Vitest: propriedades (nenhum texto perdido, sobreposição respeitada, páginas corretas), paridade da normalização TS × SQL (mesmos casos do pgTAP 02), embaralhamento uniforme (qui-quadrado em 10 mil amostras) |
-| E7 | **Edge `ingestao`** | Autenticação por `x-cron-secret`; OCR (adaptador Gemini, prompt ocr.md); fatiamento; embeddings (adaptador Cloudflare); janela de 110 s; leases; erros → `marcar_erro_material` | Deno test com FakeAdapter: material passa de `ocr_pendente` a `pronto`; 429 respeita Retry-After; sem cabeçalho → 401 |
-| E8 | **Provedores + cotas** | `provedores.ts` + adaptadores Gemini/OpenAI-compatível/Cloudflare; Zod a partir dos esquemas; `escolher_modelo`/`reservar_cota`/`registrar_execucao`; retry 1× em JSON inválido | Deno test: troca de família no auditor; 429 → `bloqueado_ate`; cota estourada → tarefa adiada, não descartada |
-| E9 | **Edge `gerar-questoes`** | Máquina de etapas (§9.2), checkpoint por etapa, embaralhamento, verificação de citações, regra de aprovação, `publicar_questao`; jobs do 000800 | Deno test de ponta a ponta com FakeAdapter, cenários: aprovada; gerador recusa; citação inventada; respondedor discorda; auditor reprova; timeout no meio (retoma da etapa); lote de 20 fecha. **Sem material, a função nem é invocada** (cron) e, se invocada, devolve 200 sem trabalho |
-| E10 | **Harness de avaliação** (`scripts/avaliar-modelos`) | Roda N questões em lote contra modelos candidatos (incluindo **NVIDIA**, Z.ai e OpenRouter, **só aqui**); relatório: aprovação, concordância, custo em tokens, latência, amostras para leitura humana; aplica os critérios da §6.4 | Relatório Markdown gerado; nenhuma chave em log; o André decide quais reservas ativar (`provedores_modelo.ativo`), incluindo a **Z.ai GLM-4.7-Flash (P4)** só se passar na §6.4 |
-| E11 | **Admin** | Configuração da prova (alternativas, estoque mínimo, lote, estilo, **meta e teto diários**), revisão de oficiais, fila/lotes/execuções, provedores (on/off, prioridade, limites), uso (banco, storage, cotas do dia), card de estilo (§10) com "estilo vem de" | Playwright: estudante não acessa `/admin`; aprovar oficial muda o status; desmarcar `estilo_referencia` tira o caderno dos exemplos |
-| E12 | **Questões (estudo) + gamificação** | Fila (`proximas_questoes`), seletor Novas/Treino/Prova real, card do dia (`estado_do_dia`), resposta com feedback de XP/nível/sequência/conquistas, referências, contestar, filtro por assunto, mensagem de teto atingido (`DL001`), troca de meta (`definir_meta_diaria`), lembrete dentro do app | Playwright: responder → resultado e referências visíveis; a 21ª nova do dia mostra a mensagem do teto e o Treino segue liberado; cumprir a meta mostra +20 XP e sequência 1; contestar remove para sempre; idempotência ao clicar 2×; `prefers-reduced-motion` respeitado. Vitest: formatação do card e escolha do texto do lembrete |
-| E13 | **Gráficos + Conquistas** | 4 gráficos/cards do §12 e a página `/conquistas` | Vitest de formatação; Playwright com dados semeados: números iguais aos das RPCs; conquistas bloqueadas/desbloqueadas corretas |
-| E14 | **PWA + offline** | Manifest, ícones, service worker, pacote de `min(30, restantes_novas)` questões, fila de sincronização, tratamento de `DL001`/`23505`, aviso de offline | Playwright em modo offline: responder 3, voltar online, 3 respostas no banco e nenhuma duplicada, XP uma vez só; resposta recusada por teto é descartada com aviso; Lighthouse PWA instalável |
-| E15 | **Deploy e operação** | **Criar o projeto Supabase remoto** (§7.6), `deploy.yml` (Cloudflare), deploy das Edge Functions, secrets, Vault, repositório privado de backup + workflow cifrado com `age` + teste de restauração, ping diário se necessário | Site no ar; cron rodando (ver `cron.job_run_details`) e **ocioso** enquanto não houver material; backup cifrado da semana existe; restauração local ok |
-| E16 | **Calibração + pré-carga (ETAPA POSTERIOR, depende dos materiais e do André)** | Só começa quando o André confirmar a prova e subir edital, materiais e ≥ 2 provas anteriores com gabarito. Prompts v1 → v2 com base no harness; `tokens_estimados` reais; acompanhar a pré-carga; entregar o app | A Julia e o André leem 30 questões aprovadas (amostra) e aprovam o nível; taxa de aprovação medida; estimativa de dias de pré-carga atualizada (§13.2). **Nenhum código novo é exigido; é operação** |
+| #   | Etapa                                                                          | Entregáveis                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Critérios de aceite / testes                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| --- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| E0  | **Repositório, ambiente e CI**                                                 | Repositório **público** no GitHub; Nuxt 4 SPA (`ssr:false`), TS strict, Tailwind v4, shadcn-vue, ESLint, Vitest, Playwright; **npm** e Node 22 (`package-lock.json`); copiar `AGENTS.md`, `.agents/`, `.codex/` e `docs/` desta pasta; scripts `lint`, `typecheck`, `test`, `build`, `test:e2e`, `db:start`, `db:reset`, `db:reset:vazio`, `db:test` (mesmos nomes do projeto da Rachel); `.gitignore` e `.env.example` dos anexos; `ci.yml` com o job **`verificar`** (`npm ci --ignore-scripts`, `npm audit --audit-level=high`, lint, typecheck, vitest, build, Playwright com axe, gitleaks). **Passos do André no GitHub:** ligar secret scanning e push protection, proteger a `main` (só por PR, check `verificar` obrigatório), não cadastrar cartão | `npm run build` gera estático; CI verde no PR da E0; gitleaks sem achados; nenhum `.env` versionado; `bash .agents/skills/encerrar-etapa/scripts/verificar-repo-publico.sh` dá "ok"; na pasta confiável o Codex lista as skills do projeto (`/skills`) e os 4 MCPs (`/mcp`; o `supabase_local` só com o stack no ar); `codex execpolicy check` recusa `git push --force` e pede aprovação para `supabase db push`; `npm audit` sem severidade alta |
+| E1  | **Banco**                                                                      | Copiar `supabase/` desta pasta; `config.toml` com `[db.seed] sql_paths = ["./seed-dev.sql"]` (só local); script `db:test` (usa `testes-locais/testar.sh` se não houver Docker); job **`banco`** no CI como o da Rachel (Supabase local só com Postgres e Auth, roda `db:test`), **não obrigatório** até rodar uma vez no GitHub                                                                                                                                                                                                                                                                                                                                                                                                                              | **215/215** asserções pgTAP passando em 2 fusos de sessão, **com o banco vazio** (os testes criam o que precisam); `testar.sh` também roda `cron-vazio.sql` (0 lotes, 0 chamadas) e `cron-com-material.sql` (abre o lote de 20 e chama só `gerar-questoes`); `supabase db push` num projeto de teste sem erro                                                                                                                                      |
+| E2  | **Auth + layout + estados vazios**                                             | Login OTP/magic link, guarda de rota (sem perfil → "acesso não liberado"), barra de 3 abas, tema; componente `EstadoVazio`; composable `useEstadoApp()` (junta `estado_onboarding()` e `estado_do_dia()`); todas as telas já nascem com o estado vazio da §11.2                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Playwright, projeto **`vazio`** (banco recém-migrado, sem seed): cada rota mostra o estado vazio esperado e **zero erros no console**; usuário sem perfil não vê dados; axe sem violações sérias; 360 px ok                                                                                                                                                                                                                                        |
+| E3  | **Onboarding do curador**                                                      | `/admin/onboarding` (§11.4): criar prova, `ativar_prova`, importar edital (`importar_edital`, com pré-visualização e erros legíveis), montar/editar a árvore                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Vitest: validador do JSON do edital espelha as regras do SQL (código do filho, repetidos, lista vazia). Playwright: do banco vazio, o admin cria a prova e importa o edital de exemplo e o passo vira `enviar_materiais`; a estudante vê "sem prova" até a ativação; estudante recebe 42501 ao tentar importar                                                                                                                                     |
+| E4  | **Materiais — CRUD + upload**                                                  | Lista, formulário (inclui `banca` e `estilo_referencia`), SHA-256, upload ao Storage, editar, excluir (Storage + linha), estados de ingestão                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Vitest: hash e validação; Playwright com Supabase local: criar, editar, excluir; duplicado rejeitado; estado vazio da aba                                                                                                                                                                                                                                                                                                                          |
+| E5  | **Extração no navegador**                                                      | pdf.js: texto por página, detecção de página sem texto, render JPEG para `ocr-temp`, `salvar_paginas` em blocos, `finalizar_extracao`, retomada                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Vitest com 2 PDFs de teste **gerados no teste** (um com texto, um só imagem; sem copyright): páginas e flags corretas                                                                                                                                                                                                                                                                                                                              |
+| E6  | **Lib de fatiamento + citações**                                               | `fatiamento.ts` (alvo/sobreposição, parágrafo, cabeçalho/rodapé, questões de prova), `citacoes.ts` (normalização idêntica a `normalizar_texto` e localização da página), `embaralhar.ts`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Vitest: propriedades (nenhum texto perdido, sobreposição respeitada, páginas corretas), paridade da normalização TS × SQL (mesmos casos do pgTAP 02), embaralhamento uniforme (qui-quadrado em 10 mil amostras)                                                                                                                                                                                                                                    |
+| E7  | **Edge `ingestao`**                                                            | Autenticação por `x-cron-secret`; OCR (adaptador Gemini, prompt ocr.md); fatiamento; embeddings (adaptador Cloudflare); janela de 110 s; leases; erros → `marcar_erro_material`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Deno test com FakeAdapter: material passa de `ocr_pendente` a `pronto`; 429 respeita Retry-After; sem cabeçalho → 401                                                                                                                                                                                                                                                                                                                              |
+| E8 | **Provedores e cotas** | Concluir os adaptadores já em andamento para ingestão e reposição, validação com Zod, registro de uso e retomada | Deno com FakeAdapter cobre JSON inválido com uma nova tentativa, 429 com adiamento e falha transitória. A importação do GPT dispensa adaptador e chave |
+| E9 | **Importação privada e reposição** | Contrato de lote, importação idempotente pelo admin, validação de citações, procedência e revisão no servidor (§9.2). Migração e pgTAP para ajustar as regras existentes (§9.4). Depois, ligar a fila opcional ao mesmo fluxo de revisão | Com banco local e dados fictícios, importar duas vezes cria uma pendência. Rejeitar fonte de outra prova, citação inventada e gabarito inválido. Estudante recebe 42501 ao importar ou aprovar e só vê o item após aprovação. Com reposição desligada, o cron não abre lote mesmo com material. Com ela ligada, FakeAdapter gera sugestão com exemplos aprovados, retoma após adiamento e aguarda revisão |
+| E10 | **Avaliação de candidatos à reposição** | Comparar sugestões por assunto e fonte (§6.4), aproveitamento na revisão, custo em tokens e latência. Até haver materiais reais, usar exemplos fictícios. NVIDIA restrita ao script de avaliação | Relatório reproduzível com FakeAdapter. O André pode avaliar reservas manualmente antes de ativá-las. O lote importado pode seguir para revisão com todos os provedores desligados |
+| E11 | **Admin** | Importar lote com resultado por item, conferir a fonte, corrigir, aprovar ou retirar. Revisar oficiais pelo caderno e gabarito. Mostrar aprovadas e pendentes por assunto, desempenho, controles de reposição, provedores, uso e estilo. Adaptar o onboarding (§11.4) | Playwright cobre banco vazio, reimportação, correção e aprovação de uma gerada, revisão de oficial e bloqueio para estudante. Desmarcar um caderno de referência o retira dos exemplos de estilo |
+| E12 | **Questões (estudo) + gamificação**                                            | Fila (`proximas_questoes`), seletor Novas/Treino/Prova real, card do dia (`estado_do_dia`), resposta com feedback de XP/nível/sequência/conquistas, referências, contestar, filtro por assunto, mensagem de teto atingido (`DL001`), troca de meta (`definir_meta_diaria`), lembrete dentro do app                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Playwright: responder → resultado e referências visíveis; a 21ª nova do dia mostra a mensagem do teto e o Treino segue liberado; cumprir a meta mostra +20 XP e sequência 1; contestar remove para sempre; idempotência ao clicar 2×; `prefers-reduced-motion` respeitado. Vitest: formatação do card e escolha do texto do lembrete                                                                                                               |
+| E13 | **Gráficos + Conquistas**                                                      | 4 gráficos/cards do §12 e a página `/conquistas`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Vitest de formatação; Playwright com dados semeados: números iguais aos das RPCs; conquistas bloqueadas/desbloqueadas corretas                                                                                                                                                                                                                                                                                                                     |
+| E14 | **PWA + offline**                                                              | Manifest, ícones, service worker, pacote de `min(30, restantes_novas)` questões, fila de sincronização, tratamento de `DL001`/`23505`, aviso de offline                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Playwright em modo offline: responder 3, voltar online, 3 respostas no banco e nenhuma duplicada, XP uma vez só; resposta recusada por teto é descartada com aviso; Lighthouse PWA instalável                                                                                                                                                                                                                                                      |
+| E15 | **Deploy e operação**                                                          | **Criar o projeto Supabase remoto** (§7.6), `deploy.yml` (Cloudflare), deploy das Edge Functions, secrets, Vault, repositório privado de backup + workflow cifrado com `age` + teste de restauração, ping diário se necessário                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Site no ar; cron rodando (ver `cron.job_run_details`) e **ocioso** enquanto não houver material; backup cifrado da semana existe; restauração local ok                                                                                                                                                                                                                                                                                             |
+| E16 | **Piloto e formação do banco inicial** | Com prova confirmada, edital e fontes privadas, preparar o piloto no ChatGPT, importar e revisar (§9.1). Importar cadernos disponíveis com gabarito oficial. Expandir por assunto conforme o resultado do piloto | André registra aproveitamento e tempo de revisão, confere cobertura e libera o estoque aprovado. Julia consegue estudar com a reposição desligada e acessar as oficiais revisadas em Prova real |
 
 **Dependências.** E0–E15 não precisam de prova, data nem material reais: usam o seed de desenvolvimento e fixtures. E16 depende do
 André (P1) e dos materiais. Entregar o app à Julia = E15 concluída **e** E16 concluída.
@@ -929,30 +866,39 @@ André (P1) e dos materiais. Entregar o app à Julia = E15 concluída **e** E16 
 ---
 
 ## 16. Estratégia de testes e qualidade
-- **Banco:** pgTAP (`supabase/tests`), **223 asserções** em 2 fusos de sessão. Mantém o padrão do projeto da Rachel.
+- **Banco:** pgTAP (`supabase/tests`), **239 asserções** em 2 fusos de sessão. Mantém o padrão do projeto da Rachel.
   - `00_banco_vazio`: nada de prova/edital/material nas migrações; o cron (2 ciclos dos 4 jobs, como `postgres` sem JWT) não abre
     lote nem chama Edge Function; todas as RPCs de tela respondem com o banco vazio.
   - `09_gamificacao`: XP, meta, nível, teto de novas (`DL001`), Treino, modo efetivo, idempotência, sequência por data da resposta,
     proteção (cobre 2 dias, ganha em 7), perda de sequência, conquistas, RLS e privilégios.
-  - `10_onboarding`: do banco vazio a `aguardar_precarga` (`importar_edital` idempotente e validado), guarda do cron sem trechos.
+  - `10_onboarding`: cobertura existente do banco vazio até `aguardar_precarga`. Na E9 acrescentar os cenários do cron com material e reposição desligada ou habilitada, conforme §15.2.
   - `11_ativar_prova`: permissões, prova inativa fora da tela de estudo e repetição da ativação sem reescrever perfis.
   - **Os testes não dependem de seed.** `fixtures_base.psql` (usuários) e `fixtures.psql` (prova de teste) criam o que precisam.
 - **Lógica pura:** Vitest com cobertura mínima de 90% em `app/lib`.
 - **Edge Functions:** `deno test` com FakeAdapter e Postgres local.
 - **E2E:** Playwright + axe nas telas principais, com os provedores mockados. Projeto `vazio` (banco sem seed) e projeto `com-dados`.
-- **Qualidade das questões:**
-  - harness (E10) e amostragem humana a cada nova versão de prompt;
-  - métrica contínua no admin: taxa de aprovação por etapa, taxa de contestação (meta < 5% das respondidas) e distribuição de
-    letras do gabarito.
+- **Qualidade das questões:** revisão humana de cada gerada com a fonte e o gabarito, avaliação de candidatos à reposição na E10 e medição do aproveitamento do piloto na E16. Acompanhar contestações e distribuição das letras do gabarito.
+
+### 16.1 Verificação local da E8 (03/12/2026)
+
+| Verificação | Resultado |
+|---|---|
+| Deno (comandos em `AMBIENTE-DEV.md`) | `deno check` passou. Os 30 testes cobriram os contratos de JSON, a nova tentativa, a troca de modelo, o adiamento por 429 ou falta de cota e a ingestão com respostas fictícias |
+| `npm run db:test` | 239 asserções passaram em cada fuso (UTC e Pacific/Kiritimati). O cron abriu zero lotes no banco vazio e um lote de 20 tarefas com material fictício |
+| `npm test` | 50 testes passaram, com 100% de cobertura de linhas |
+| `npm run lint` e `npm run typecheck` | Ambos passaram |
+| `supabase db advisors` local | Sem erros. Dois avisos anteriores à E8 sobre as políticas de leitura de `materiais_assuntos` e o esquema da extensão `pg_net` |
+
+Pendências de verificação da E8 no GitHub: executar o check `verificar` no PR.
 
 ---
 
 ## 17. Riscos e mitigação
 | Risco | Prob. | Impacto | Mitigação |
 |---|---|---|---|
-| Limites grátis mudarem ou caírem (Gemini já cortou o Flash para 20 RPD) | Alta | Alto | Limites no banco (sem deploy); vários provedores; margem de 90%; pré-carga cedo |
-| Questão errada passar pelos 3 modelos | Média | Alto | Citações por código, unanimidade, auditor rigoroso, botão contestar, harness |
-| Poucas provas anteriores, estilo fraco | Média | Médio | Subir ≥ 2 cadernos antes da pré-carga; `estilo_banca`; card de estilo |
+| Limite do provedor gratuito esgotado | Alta | Médio | Adiar reposição e usar o estoque aprovado |
+| Questão ambígua ou com gabarito errado | Média | Alto | Conferir a fonte e as alternativas na revisão, medir o aproveitamento do piloto e manter a contestação |
+| Poucas provas anteriores, estilo fraco | Média | Médio | Usar cadernos disponíveis e notas de estilo da prova |
 | OCR ruim em livro escaneado | Média | Médio | `ocrmypdf` local; ver o texto da página na tela de material; reprocessar |
 | Storage de 1 GB enche | Média | Médio | Limite de 50 MB por arquivo; apagar o PDF depois de pronto; painel de uso |
 | Projeto Supabase pausa | Baixa | Médio | Uso diário, backup semanal, ping |
@@ -963,7 +909,7 @@ André (P1) e dos materiais. Entregar o app à Julia = E15 concluída **e** E16 
 | Repositório público vazar segredo | Baixa | Alto | Push protection, gitleaks, `.gitignore`, secrets fora do código |
 | Projeto Supabase pausar por falta de uso durante o desenvolvimento sem prova | Média | Médio | Criar o projeto remoto só na E15; desenvolver local; backup/`select 1` diário se houver ociosidade |
 | Teto de 20 novas/dia travar a Julia perto da prova | Baixa | Médio | `provas.limite_novas_dia` editável pelo admin sem deploy; Treino sem teto |
-| Estilo da Funcamp diferir da banca real | Média | Médio | É provisório (P6); trocar é só dado (§2.4); auditor mede estilo contra os exemplos |
+| Estilo da Funcamp diferir da banca real | Média | Médio | Referência provisória (P6). O André troca os exemplos (§2.4) e confere o estilo na revisão |
 | Gamificação virar pressão (sequência) | Baixa | Baixo | Proteção automática; sem ranking; sem push; meta pessoal ajustável |
 | Cobrança no GitHub privado se cadastrar cartão | Baixa | Médio | Não cadastrar forma de pagamento (uso excedente é bloqueado, não cobrado) |
 
@@ -981,7 +927,7 @@ André (P1) e dos materiais. Entregar o app à Julia = E15 concluída **e** E16 
 | P5 | Backup **cifrado em repositório privado separado** (§14.4) |
 | P6 | **Cadernos da Funcamp como estilo provisório**; trocar de prova/banca é trocar dados (§2.4) |
 
-As decisões D1–D16 estão em `DECISOES.md`.
+As decisões D1–D17 estão em `DECISOES.md`. A D17 registra a mudança no abastecimento de questões em 03/12/2026.
 
 ### 18.2 Perguntas que restam
 Nenhuma bloqueia o código. Todas têm padrão sensato já implementado e se resolvem na semana que vem:
@@ -994,7 +940,9 @@ Nenhuma bloqueia o código. Todas têm padrão sensato já implementado e se res
 
 ---
 
-## 19. Revisão do zero (registro)
+## 19. Revisão do zero (registro histórico)
+
+Os resultados e as estimativas abaixo descrevem as versões anteriores à D17. Para implementar ou validar o fluxo de questões vigente, usar as §§9 e 15.2.
 
 ### 19.1 Achados da revisão e correções aplicadas
 1. **EXECUTE para PUBLIC em funções.** O revoke com `in schema` não remove o padrão. Corrigido com `alter default privileges …

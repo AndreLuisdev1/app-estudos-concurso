@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "estruturacao.schema.json",
+  "title": "Questões oficiais extraídas de um caderno de prova (sem gabarito: o gabarito vem do oficial)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["questoes"],
+  "properties": {
+    "questoes": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["numero", "enunciado", "alternativas", "assunto_codigo"],
+        "properties": {
+          "numero": { "type": "integer", "minimum": 1 },
+          "enunciado": { "type": "string" },
+          "alternativas": {
+            "type": "array",
+            "items": { "type": "object", "additionalProperties": false, "required": ["letra", "texto"],
+                       "properties": { "letra": { "type": "string", "pattern": "^[A-F]$" }, "texto": { "type": "string" } } }
+          },
+          "assunto_codigo": { "type": "string", "description": "Código de uma FOLHA do edital fornecido, ou '' se incerto" },
+          "tem_imagem_ou_tabela": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}

@@ -1,7 +1,8 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { fatiarMaterial, type TrechoMaterial } from '../_shared/fatiamento.ts'
 import type { PaginaTexto } from '../_shared/citacoes.ts'
-import { ErroDeCota, ErroDeProvedor, type Modelo, type ProvedoresIngestao, type Resultado } from '../_shared/provedores/ingestao.ts'
+import { executarChamada, esperarCota, type BancoProvedores } from '../_shared/provedores/cotas.ts'
+import { ErroDeCota, ErroDeProvedor, type Modelo, type ProvedoresIngestao } from '../_shared/provedores/provedores.ts'
 
 const etapas = ['ocr_pendente', 'fatiamento_pendente', 'embeddings_pendentes'] as const
 export type StatusIngestao = typeof etapas[number]
@@ -15,21 +16,7 @@ export interface Material {
 }
 type Trecho = { id: number | string; texto: string; tokens_aprox: number | null }
 type Vetor = { id: Trecho['id']; embedding: string }
-export interface Registro {
-  modelo: string
-  etapa: EtapaIA
-  material: string
-  estimados: number
-  entrada: number
-  saida: number
-  latencia: number
-  status: number | null
-  sucesso: boolean
-  erro?: string
-  bloquearAte?: string
-}
-
-export interface BancoIngestao {
+export interface BancoIngestao extends Pick<BancoProvedores, 'reservarCota' | 'registrarExecucao' | 'proximaCota'> {
   reivindicar(status: StatusIngestao): Promise<Material | null>
   liberar(material: Material, ate: string | null, tentativas: number): Promise<void>
   listarOcr(material: Material, limite: number): Promise<number[]>
@@ -42,8 +29,6 @@ export interface BancoIngestao {
   salvarVetores(material: Material, modelo: string, vetores: Vetor[]): Promise<void>
   marcarErro(material: Material, codigo: string): Promise<void>
   escolherModelo(etapa: EtapaIA, tokens: number): Promise<Modelo | null>
-  reservarCota(modelo: string, tokens: number): Promise<boolean>
-  registrarExecucao(registro: Registro): Promise<void>
 }
 
 export interface Dependencias {
@@ -59,40 +44,6 @@ const estimativaOcr = 8192
 async function processar({ banco, provedores, agora = Date.now }: Dependencias, trabalho: AbortSignal) {
   let processados = 0
 
-  async function chamar<T>(
-    material: Material,
-    etapa: EtapaIA,
-    modelo: Modelo,
-    estimados: number,
-    executar: (sinal: AbortSignal) => Promise<Resultado<T>>,
-  ): Promise<T> {
-    trabalho.throwIfAborted()
-    if (!await banco.reservarCota(modelo.id, estimados)) throw new ErroDeCota(new Date(agora() + atrasoDoCron))
-    const inicio = agora()
-    const sinal = AbortSignal.any([trabalho, AbortSignal.timeout(60_000)])
-    let resultado: Resultado<T>
-    try {
-      resultado = await executar(sinal)
-    }
-    catch (falha) {
-      const cota = falha instanceof ErroDeCota
-      const erro = falha instanceof ErroDeProvedor ? falha : new ErroDeProvedor(
-        sinal.aborted ? 'tempo_do_provedor' : 'falha_do_provedor', null, true,
-      )
-      await banco.registrarExecucao({
-        modelo: modelo.id, etapa, material: material.id, estimados, entrada: estimados, saida: 0,
-        latencia: agora() - inicio, status: cota ? 429 : erro.status, sucesso: false,
-        erro: cota ? 'cota' : erro.codigo, bloquearAte: cota ? falha.tentarDepoisEm.toISOString() : undefined,
-      })
-      throw cota ? falha : erro
-    }
-    await banco.registrarExecucao({
-      modelo: modelo.id, etapa, material: material.id, estimados, entrada: resultado.entrada ?? estimados,
-      saida: resultado.saida ?? 0, latencia: agora() - inicio, status: resultado.status, sucesso: true,
-    })
-    return resultado.dados
-  }
-
   async function executarEtapa(material: Material) {
     if (material.status === 'ocr_pendente') {
       const paginas = await banco.listarOcr(material, 8)
@@ -100,15 +51,17 @@ async function processar({ banco, provedores, agora = Date.now }: Dependencias, 
       for (const pagina of paginas) {
         trabalho.throwIfAborted()
         const modelo = await banco.escolherModelo('ocr', estimativaOcr)
-        if (!modelo) throw new ErroDeCota(new Date(agora() + atrasoDoCron))
+        if (!modelo) throw new ErroDeCota(await esperarCota(banco, 'ocr', estimativaOcr, agora()), false)
         const caminho = `${material.id}/${pagina}.jpg`
         const imagem = await banco.baixarImagem(caminho)
-        const texto = await chamar(material, 'ocr', modelo, estimativaOcr, async (sinal) => {
+        const texto = await executarChamada(banco, {
+          material: material.id, etapa: 'ocr', modelo: modelo.id, estimados: estimativaOcr,
+        }, trabalho, async (sinal) => {
           const resultado = await provedores.transcrever(modelo, imagem, sinal)
           const dados = resultado.dados.replaceAll('\0', '').trim()
           if (!dados) throw new ErroDeProvedor('ocr_sem_texto', resultado.status)
           return { ...resultado, dados }
-        })
+        }, agora)
         trabalho.throwIfAborted()
         await banco.salvarOcr(material, pagina, texto)
         try {
@@ -131,23 +84,26 @@ async function processar({ banco, provedores, agora = Date.now }: Dependencias, 
       return
     }
 
-    const trechos = await banco.listarTrechos(material, 50)
+    const modelo = await banco.escolherModelo('embedding', 0)
+    if (!modelo) throw new ErroDeCota(await esperarCota(banco, 'embedding', 0, agora()), false)
+    const trechos = await banco.listarTrechos(material, modelo.provedor === 'gemini' ? 1 : 50)
+    const codificar = new TextEncoder()
     const estimados = trechos.reduce((total, trecho) => total + Math.max(
-      trecho.tokens_aprox ?? 0, new TextEncoder().encode(trecho.texto).length,
+      trecho.tokens_aprox ?? 0, codificar.encode(trecho.texto).length,
     ), 0)
-    const modelo = await banco.escolherModelo('embedding', estimados)
-    if (!modelo) throw new ErroDeCota(new Date(agora() + atrasoDoCron))
     if (!trechos.length) {
       await banco.salvarVetores(material, modelo.id, [])
       return
     }
-    const vetores = await chamar(material, 'embedding', modelo, estimados, async (sinal) => {
+    const vetores = await executarChamada(banco, {
+      material: material.id, etapa: 'embedding', modelo: modelo.id, estimados,
+    }, trabalho, async (sinal) => {
       const resultado = await provedores.embutir(modelo, trechos.map(({ texto }) => texto), sinal)
       if (resultado.dados.length !== trechos.length || resultado.dados.some(vetor =>
         vetor.length !== 1024 || vetor.some(numero => !Number.isFinite(numero) || Math.abs(numero) > 65504),
       )) throw new ErroDeProvedor('vetores_invalidos', resultado.status)
       return resultado
-    })
+    }, agora)
     trabalho.throwIfAborted()
     await banco.salvarVetores(material, modelo.id, trechos.map(({ id }, i) => ({ id, embedding: JSON.stringify(vetores[i]) })))
   }

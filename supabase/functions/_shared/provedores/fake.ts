@@ -1,9 +1,27 @@
-import type { Modelo, ProvedoresIngestao, Resultado } from './ingestao.ts'
+import type { Modelo, PedidoJson, ProvedoresIA, Resultado } from './provedores.ts'
+import { validarResultado } from './validar-json.ts'
 
-export class FakeAdapter implements ProvedoresIngestao {
+export class FakeAdapter implements ProvedoresIA {
   readonly ocr: (string | Error)[] = []
   readonly embeddings: (number[][] | Error)[] = []
   readonly chamadas: string[] = []
+  readonly json: unknown[] = []
+  readonly pedidos: PedidoJson[] = []
+
+  llm(modelo: Modelo) {
+    return {
+      id: modelo.id, familia: modelo.familia,
+      gerarJson: async (pedido: PedidoJson) => {
+        this.pedidos.push(pedido)
+        const resultado = await this.resposta(modelo, this.json, pedido.sinal)
+        return validarResultado(pedido.etapa, resultado)
+      },
+    }
+  }
+
+  embedding(modelo: Modelo) {
+    return { id: modelo.id, dimensoes: 1024 as const, embutir: (textos: string[], sinal: AbortSignal) => this.embutir(modelo, textos, sinal) }
+  }
 
   transcrever(modelo: Modelo, _imagem: Uint8Array, sinal: AbortSignal) {
     return this.resposta(modelo, this.ocr, sinal)
