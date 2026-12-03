@@ -31,7 +31,7 @@ npm run db:reset:vazio
 npm run db:test
 ```
 
-O teste roda 239 asserções pgTAP, que verificam o banco com SQL, em dois fusos de sessão (`UTC` e `Pacific/Kiritimati`). Também simula o cron, o agendador de tarefas do banco. O cenário vazio espera zero lotes e zero chamadas. Com material fictício, o cenário espera um lote de 20 tarefas e uma chamada a `gerar-questoes`.
+O teste roda 257 asserções pgTAP em dois fusos de sessão (`UTC` e `Pacific/Kiritimati`). O cron de reposição fica ocioso com o banco vazio ou com a reposição desligada. Com reposição habilitada e material fictício, o teste espera um lote de 20 tarefas e uma chamada a `gerar-questoes`.
 
 Sem Docker, rode `bash testes-locais/testar.sh` em uma instância dedicada de PostgreSQL 17 com as extensões pgvector e pgTAP e o comando `pg_prove`. Use um superusuário local com acesso pelo socket Unix (por padrão, `/var/run/postgresql`). No Windows, use o WSL com o PostgreSQL instalado nele.
 
@@ -82,7 +82,8 @@ Rode os comandos abaixo na raiz do repositório. O npm executa a versão fixa do
 
 ```bash
 npm exec --yes --package=deno@2.9.6 -- deno check --frozen --config supabase/functions/deno.json supabase/functions/ingestao/index.ts
-npm exec --yes --package=deno@2.9.6 -- deno test --frozen --config supabase/functions/deno.json "--allow-read=prompts/ocr.md,esquemas" --allow-net=127.0.0.1 supabase/functions
+npm exec --yes --package=deno@2.9.6 -- deno check --frozen --config supabase/functions/deno.json supabase/functions/gerar-questoes/index.ts
+npm exec --yes --package=deno@2.9.6 -- deno test --frozen --config supabase/functions/deno.json "--allow-read=prompts,esquemas,exemplos" --allow-net=127.0.0.1 supabase/functions
 ```
 
 O `FakeAdapter` simula os provedores de IA no teste do fluxo, desde o OCR pendente até o material pronto. Os testes também verificam a espera indicada pelo cabeçalho `Retry-After` quando a API responde com limite de cota e a rejeição de chamadas sem o cabeçalho `x-cron-secret` válido. A suíte usa respostas fictícias e roda sem chaves de provedor.
@@ -94,6 +95,14 @@ Quando publicada, a função usará os planos gratuitos previstos no desenho. O 
 O comando `deno test` acima também roda os testes da E8. O `FakeAdapter` simula a troca de modelo, o adiamento por falta de cota e a nova tentativa quando o provedor devolve JSON inválido. Os testes de JSON de Gemini, Groq, OpenRouter e Z.ai usam um servidor HTTP local. Os testes de OCR e embeddings simulam o `fetch`. A suíte usa respostas fictícias e roda sem chaves de provedor.
 
 Os arquivos de `esquemas/` definem os campos e tipos aceitos nas respostas em JSON. O Zod valida as respostas na Edge Function. Nos testes, o Ajv valida os mesmos exemplos com os arquivos de origem e confere se o resultado coincide com o do Zod. Ao alterar um contrato em `esquemas/`, rode `node scripts/gerar-esquemas-edge.mjs` para atualizar a cópia usada pela Edge Function. Depois, rode os testes Deno.
+
+## Preparar e conferir um lote de questões
+
+Use `esquemas/lote-questoes.schema.json` e `exemplos/lote-questoes.exemplo.json` ao pedir questões no ChatGPT. Informe o código do assunto no último nível do edital, o SHA-256 do PDF e a página do arquivo, contando a partir de 1. A citação deve estar inteira na página indicada e o PDF deve estar processado no app ao importar. No PowerShell, `Get-FileHash -Algorithm SHA256 -LiteralPath <arquivo>` mostra o hash. Informe-o em minúsculas. Guarde os lotes reais fora do repositório.
+
+Cada lote tem um UUID e até 100 questões. Gere um UUID por lote com `New-Guid` no PowerShell. Ao reenviar, mantenha o UUID e a ordem dos itens. O servidor identifica cada posição já importada e informa o resultado por item. Para corrigir um item que falhou, ajuste seu conteúdo e preserve sua posição. Para corrigir uma pendência já importada, use a revisão.
+
+O pgTAP cobre as RPCs `importar_lote_questoes` e `revisar_questao_gerada` com perfis fictícios. Os testes Deno conferem o exemplo de importação, o prompt v2 e a função de reposição com `FakeAdapter`. O formulário de importação e a tela de revisão estão previstos na E11.
 
 ## Testar as telas
 

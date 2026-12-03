@@ -1,6 +1,7 @@
 begin;
 \ir fixtures.psql
 select plan(19);
+update public.provas set geracao_ativa = true;
 select pg_temp.como_servico();
 
 select is((select count(*)::int from public.assuntos_folha('00000000-0000-4000-8000-000000000001')), 13, '13 folhas no edital de exemplo');
@@ -35,7 +36,7 @@ select isnt(public.publicar_questao((select id from t2),
   '{"enunciado":"Qual a medida isolada mais eficaz?","alternativas":[{"letra":"A","texto":"a"},{"letra":"B","texto":"b"},{"letra":"C","texto":"c"},{"letra":"D","texto":"d"},{"letra":"E","texto":"e"}],"gabarito":"A","justificativa":"Conforme o material."}',
   '[{"trecho_id":null,"material_id":"aaaaaaaa-0000-4000-8000-000000000001","pagina":1,"citacao":"medida isolada mais eficaz para prevenir infecções","papel":"gerador"}]'),
   null, 'citação real => publica');
-select is((select aprovadas from public.lotes_geracao), 1, 'lote contabiliza aprovada');
+select is((select status::text from public.questoes), 'em_revisao', 'sugestão válida aguarda revisão');
 
 -- cotas
 select ok(public.reservar_cota('groq:openai/gpt-oss-120b', 3500), 'reserva cota dentro do limite');

@@ -36,6 +36,7 @@ update public.provedores_modelo set limite_tpd = 1000 where id = 'cloudflare:@cf
 select is(public.proxima_cota_etapa('embedding', 950), ((now() at time zone 'UTC')::date + 1)::timestamp at time zone 'UTC',
   'TPD esgotado adia para a virada no fuso do provedor');
 
+update public.provas set geracao_ativa = true;
 select public.abrir_lote_se_necessario('00000000-0000-4000-8000-000000000001');
 create temp table tarefa_com_cota as select * from public.reivindicar_tarefa();
 select public.adiar_tarefa((select id from tarefa_com_cota), now() + interval '2 hours', 'cota');

@@ -4,6 +4,14 @@ begin;
 \ir executar-jobs.psql
 do $$
 begin
+  if exists (select 1 from public.lotes_geracao) or exists (select 1 from pg_temp.chamadas_cron) then
+    raise exception 'Com reposição desligada, o cron deveria permanecer ocioso.';
+  end if;
+end $$;
+update public.provas set geracao_ativa = true;
+\ir executar-jobs.psql
+do $$
+begin
   if (select count(*) from public.lotes_geracao) <> 1
     or not exists (select 1 from public.lotes_geracao where status = 'aberto' and alvo_aprovadas = 20)
     or (select count(*) from public.tarefas_geracao where status = 'pendente') <> 20 then
