@@ -28,8 +28,55 @@ const { data: resultado, status, error, refresh } = useAsyncData(
   },
 )
 const enviandoReprocessamento = ref(false)
+const extracao = shallowRef<AbortController | null>(null)
+const progresso = ref<{ salvas: number, total: number } | null>(null)
 const erroAcao = ref('')
 const mensagem = ref('')
+const podeExtrair = computed(() => {
+  const material = resultado.value?.material
+  return material?.storage_path && ['enviado', 'extraindo'].includes(material.status)
+})
+const estadoIngestao = computed(() => {
+  const material = resultado.value?.material
+  if (!material) return ''
+  if (extracao.value || (material.status === 'enviado' && progresso.value?.salvas)) return estadosMaterial.extraindo
+  if (material.status === 'enviado' && !material.storage_path) return 'Envio pendente'
+  return estadosMaterial[material.status]
+})
+
+watch([id, prova], () => {
+  extracao.value?.abort()
+  extracao.value = null
+  progresso.value = null
+  erroAcao.value = ''
+  mensagem.value = ''
+})
+onScopeDispose(() => extracao.value?.abort())
+
+async function extrair() {
+  const material = resultado.value?.material
+  if (!material || !podeExtrair.value || extracao.value) return
+  const controle = new AbortController()
+  extracao.value = controle
+  erroAcao.value = ''
+  mensagem.value = ''
+  try {
+    await operacoes.extrair(material, (salvas, total) => {
+      if (!controle.signal.aborted) progresso.value = { salvas, total }
+    }, controle.signal)
+    if (controle.signal.aborted) return
+    mensagem.value = 'Extração concluída.'
+    await refresh()
+  }
+  catch (falha) {
+    if (!controle.signal.aborted) {
+      erroAcao.value = falha instanceof ErroMaterial ? falha.message : 'Não foi possível extrair as páginas. Tente novamente.'
+    }
+  }
+  finally {
+    if (extracao.value === controle) extracao.value = null
+  }
+}
 
 async function reprocessar() {
   const material = resultado.value?.material
@@ -53,7 +100,7 @@ async function reprocessar() {
 
 <template>
   <PaginaEstudo titulo="Material">
-    <EstadoVazio v-if="status === 'pending'" titulo="Carregando material…" />
+    <EstadoVazio v-if="status === 'pending' && !resultado?.material" titulo="Carregando material…" />
     <EstadoVazio v-else-if="error" titulo="Não foi possível carregar este material.">
       <Button variant="outline" class="min-h-11" @click="refresh()">Tentar novamente</Button>
     </EstadoVazio>
@@ -73,16 +120,24 @@ async function reprocessar() {
         <div v-if="resultado.material.total_paginas !== null"><dt class="text-muted-foreground">Páginas</dt><dd>{{ resultado.material.total_paginas }}</dd></div>
         <div>
           <dt class="text-muted-foreground">Ingestão</dt>
-          <dd>{{ resultado.material.storage_path || resultado.material.status !== 'enviado' ? estadosMaterial[resultado.material.status] : 'Envio pendente' }}</dd>
+          <dd>{{ estadoIngestao }}</dd>
         </div>
       </dl>
       <p v-if="resultado.material.status === 'erro'" class="text-sm text-destructive">
         {{ resultado.material.erro || 'O processamento do PDF foi interrompido.' }}
       </p>
+      <div v-if="progresso" class="space-y-1">
+        <p role="status" class="text-sm text-muted-foreground">{{ progresso.salvas }} de {{ progresso.total }} páginas salvas</p>
+        <progress aria-label="Páginas da extração salvas" :max="progresso.total" :value="progresso.salvas" class="block h-2 w-full accent-primary" />
+      </div>
+      <p v-else-if="extracao" role="status" class="text-sm text-muted-foreground">Preparando a extração…</p>
       <p v-if="erroAcao" role="alert" class="text-sm text-destructive">{{ erroAcao }}</p>
       <p v-if="mensagem" role="status" class="text-sm text-muted-foreground">{{ mensagem }}</p>
       <div class="flex flex-wrap gap-2">
-        <Button v-if="resultado.pdf" as-child class="min-h-11">
+        <Button v-if="podeExtrair" class="min-h-11" :disabled="!!extracao" @click="extrair">
+          {{ extracao ? 'Extraindo…' : resultado.material.status === 'extraindo' || progresso ? 'Retomar extração' : 'Extrair páginas' }}
+        </Button>
+        <Button v-if="resultado.pdf" as-child :variant="podeExtrair ? 'outline' : 'default'" class="min-h-11">
           <a :href="resultado.pdf" target="_blank" rel="noopener noreferrer">Abrir PDF original</a>
         </Button>
         <Button v-if="resultado.erroPdf" variant="outline" class="min-h-11" @click="refresh()">Tentar abrir o PDF novamente</Button>
