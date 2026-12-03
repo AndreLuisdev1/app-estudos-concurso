@@ -1,7 +1,96 @@
 <script setup lang="ts">
+import { Button } from '~/components/ui/button'
+import { Card } from '~/components/ui/card'
+import { ErroMaterial } from '~/composables/useMateriais'
+import { estadosMaterial, tiposMaterial } from '~/lib/material'
+
 useHead({ title: 'Material · Estudos da Julia' })
+const rota = useRoute()
+const { estado, carregar } = useEstadoApp()
+const { perfil } = useAcesso()
+const operacoes = useMateriais()
+const id = computed(() => String(rota.params.id))
+const prova = computed(() => estado.value?.onboarding.prova_id)
+const { data: resultado, status, error, refresh } = useAsyncData(
+  computed(() => `material:${perfil.value?.id}:${prova.value}:${id.value}`),
+  async () => {
+    if (!prova.value || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id.value)) {
+      return { material: null, pdf: null, erroPdf: false }
+    }
+    const material = await operacoes.ler(prova.value, id.value)
+    if (!material?.storage_path) return { material, pdf: null, erroPdf: false }
+    try {
+      return { material, pdf: await operacoes.linkPdf(material.storage_path), erroPdf: false }
+    }
+    catch {
+      return { material, pdf: null, erroPdf: true }
+    }
+  },
+)
+const enviandoReprocessamento = ref(false)
+const erroAcao = ref('')
+const mensagem = ref('')
+
+async function reprocessar() {
+  const material = resultado.value?.material
+  if (!material?.storage_path || enviandoReprocessamento.value) return
+  enviandoReprocessamento.value = true
+  erroAcao.value = ''
+  mensagem.value = ''
+  try {
+    await operacoes.reprocessar(material)
+    mensagem.value = 'Material marcado para reprocessamento.'
+    await Promise.all([refresh(), carregar()])
+  }
+  catch (falha) {
+    erroAcao.value = falha instanceof ErroMaterial ? falha.message : 'Não foi possível solicitar o reprocessamento.'
+  }
+  finally {
+    enviandoReprocessamento.value = false
+  }
+}
 </script>
 
 <template>
-  <DetalheEstudo recurso="materiais" />
+  <PaginaEstudo titulo="Material">
+    <EstadoVazio v-if="status === 'pending'" titulo="Carregando material…" />
+    <EstadoVazio v-else-if="error" titulo="Não foi possível carregar este material.">
+      <Button variant="outline" class="min-h-11" @click="refresh()">Tentar novamente</Button>
+    </EstadoVazio>
+    <EstadoVazio v-else-if="!resultado?.material" titulo="Material não encontrado.">
+      <Button as-child variant="outline" class="min-h-11"><NuxtLink to="/materiais">Voltar para materiais</NuxtLink></Button>
+    </EstadoVazio>
+    <Card v-else class="gap-5 rounded-2xl p-5 sm:p-7">
+      <div class="space-y-2">
+        <p class="text-sm text-muted-foreground">{{ tiposMaterial[resultado.material.tipo] }}</p>
+        <h2 class="wrap-anywhere text-xl font-semibold">{{ resultado.material.titulo }}</h2>
+        <p v-if="resultado.material.descricao" class="wrap-anywhere text-sm">{{ resultado.material.descricao }}</p>
+      </div>
+      <dl class="grid gap-3 border-y py-4 text-sm sm:grid-cols-2">
+        <div v-if="resultado.material.autores"><dt class="text-muted-foreground">Autores</dt><dd>{{ resultado.material.autores }}</dd></div>
+        <div v-if="resultado.material.ano"><dt class="text-muted-foreground">Ano</dt><dd>{{ resultado.material.ano }}</dd></div>
+        <div v-if="resultado.material.banca"><dt class="text-muted-foreground">Banca</dt><dd>{{ resultado.material.banca }}</dd></div>
+        <div v-if="resultado.material.total_paginas !== null"><dt class="text-muted-foreground">Páginas</dt><dd>{{ resultado.material.total_paginas }}</dd></div>
+        <div>
+          <dt class="text-muted-foreground">Ingestão</dt>
+          <dd>{{ resultado.material.storage_path || resultado.material.status !== 'enviado' ? estadosMaterial[resultado.material.status] : 'Envio pendente' }}</dd>
+        </div>
+      </dl>
+      <p v-if="resultado.material.status === 'erro'" class="text-sm text-destructive">
+        {{ resultado.material.erro || 'O processamento do PDF foi interrompido.' }}
+      </p>
+      <p v-if="erroAcao" role="alert" class="text-sm text-destructive">{{ erroAcao }}</p>
+      <p v-if="mensagem" role="status" class="text-sm text-muted-foreground">{{ mensagem }}</p>
+      <div class="flex flex-wrap gap-2">
+        <Button v-if="resultado.pdf" as-child class="min-h-11">
+          <a :href="resultado.pdf" target="_blank" rel="noopener noreferrer">Abrir PDF original</a>
+        </Button>
+        <Button v-if="resultado.erroPdf" variant="outline" class="min-h-11" @click="refresh()">Tentar abrir o PDF novamente</Button>
+        <Button v-if="resultado.material.status === 'erro' && resultado.material.storage_path" variant="outline" class="min-h-11" :disabled="enviandoReprocessamento" @click="reprocessar">
+          Reprocessar
+        </Button>
+        <Button as-child variant="ghost" class="min-h-11"><NuxtLink to="/materiais">Voltar para materiais</NuxtLink></Button>
+      </div>
+    </Card>
+  </PaginaEstudo>
 </template>

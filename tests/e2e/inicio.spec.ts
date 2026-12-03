@@ -279,3 +279,158 @@ test('o curador ativa a prova e avança para materiais depois de importar e edit
     }
   }
 })
+
+function pdfDeTeste() {
+  const objetos = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 120 120] /Resources << >> >>',
+  ]
+  let pdf = '%PDF-1.4\n'
+  const posicoes = objetos.map((objeto, indice) => {
+    const inicio = Buffer.byteLength(pdf)
+    pdf += `${indice + 1} 0 obj\n${objeto}\nendobj\n`
+    return String(inicio).padStart(10, '0') + ' 00000 n \n'
+  })
+  const indice = Buffer.byteLength(pdf)
+  pdf += `xref\n0 ${objetos.length + 1}\n0000000000 65535 f \n${posicoes.join('')}`
+  pdf += `trailer\n<< /Size ${objetos.length + 1} /Root 1 0 R >>\nstartxref\n${indice}\n%%EOF\n`
+  return Buffer.from(pdf)
+}
+
+test('uma estudante envia, edita e exclui um PDF privado sem duplicar o arquivo', async ({ page }, dados) => {
+  test.skip(dados.project.name !== 'com-dados', 'O cadastro de materiais usa a prova fictícia.')
+  test.setTimeout(120_000)
+  const api = process.env.ESTUDOS_E2E_API!
+  const supabase = createClient(api, process.env.ESTUDOS_E2E_CHAVE_ADMIN!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+  const sufixo = randomUUID().slice(0, 8)
+  const conta = { email: 'materiais-' + sufixo + '@exemplo.test', papel: 'estudante' } as const
+  await criarConta(supabase, conta)
+  const erros = acompanharErros(page)
+  const titulo = 'Caderno fictício ' + sufixo
+  const atualizado = titulo + ' atualizado'
+  const arquivo = { name: 'caderno-ficticio.pdf', mimeType: 'application/pdf', buffer: pdfDeTeste() }
+
+  await page.setViewportSize({ width: 360, height: 800 })
+  await entrar(page, conta)
+  await page.getByRole('link', { name: 'Materiais' }).click()
+  await expect(page.getByText('Nenhum material ainda.')).toBeVisible()
+  await page.getByRole('button', { name: 'Adicionar o primeiro PDF' }).click()
+  await page.getByLabel('Arquivo PDF').setInputFiles(arquivo)
+  await page.getByLabel('Título', { exact: true }).fill(titulo)
+  await page.getByLabel('Tipo', { exact: true }).selectOption('prova_anterior')
+  await page.getByLabel('Banca (opcional)', { exact: true }).fill('Banca de Exemplo')
+  await page.getByLabel('Usar como referência de estilo').uncheck()
+  await page.getByRole('group', { name: 'Assuntos (opcional)' }).getByRole('checkbox').first().check()
+  await verificarTela(page)
+  await page.getByRole('button', { name: 'Enviar PDF' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Material enviado.' })).toBeVisible()
+  await expect(page.getByText('Prova anterior · Enviado')).toBeVisible()
+  const registro = await supabase.from('materiais').select('id,storage_path,total_paginas,sha256,banca,estilo_referencia,materiais_assuntos(assunto_id)')
+    .eq('titulo', titulo).single()
+  expect(registro.error).toBeNull()
+  expect(registro.data).toMatchObject({ total_paginas: 1, banca: 'Banca de Exemplo', estilo_referencia: false })
+  expect(registro.data?.sha256).toMatch(/^[a-f0-9]{64}$/)
+  expect(registro.data?.materiais_assuntos).toHaveLength(1)
+
+  await page.getByRole('link', { name: titulo, exact: true }).click()
+  const pdf = page.getByRole('link', { name: 'Abrir PDF original' })
+  await expect(pdf).toBeVisible()
+  const resposta = await page.request.get((await pdf.getAttribute('href'))!)
+  await expect(resposta).toBeOK()
+  expect(await resposta.body()).toEqual(arquivo.buffer)
+  const publico = supabase.storage.from('materiais').getPublicUrl(registro.data!.storage_path)
+  await expect(await page.request.get(publico.data.publicUrl)).not.toBeOK()
+
+  const falha = await supabase.from('materiais').update({ status: 'erro', erro: 'Falha fictícia de processamento.' })
+    .eq('id', registro.data!.id)
+  expect(falha.error).toBeNull()
+  await page.reload()
+  await expect(page.getByText('Falha fictícia de processamento.')).toBeVisible()
+  await page.getByRole('button', { name: 'Reprocessar' }).click()
+  await expect(page.getByText('Material marcado para reprocessamento.')).toBeVisible()
+  await page.getByRole('link', { name: 'Voltar para materiais' }).click()
+
+  await page.getByRole('button', { name: 'Adicionar material' }).click()
+  await page.getByLabel('Arquivo PDF').setInputFiles({ ...arquivo, name: 'mesmo-conteudo.pdf' })
+  await page.getByLabel('Título', { exact: true }).fill('Outra descrição do mesmo PDF')
+  await page.getByRole('button', { name: 'Enviar PDF' }).click()
+  await expect(page.getByRole('alert')).toHaveText('Este PDF já foi cadastrado nesta prova.')
+  await page.getByRole('button', { name: 'Cancelar' }).click()
+
+  await page.getByRole('button', { name: 'Editar ' + titulo, exact: true }).click()
+  await page.getByLabel('Título', { exact: true }).fill(atualizado)
+  await page.getByLabel('Banca (opcional)', { exact: true }).fill('Outra Banca de Exemplo')
+  await page.getByLabel('Usar como referência de estilo').check()
+  await page.getByRole('group', { name: 'Assuntos (opcional)' }).getByRole('checkbox').first().uncheck()
+  await page.getByRole('button', { name: 'Salvar alterações' }).click()
+  await expect(page.getByRole('link', { name: atualizado, exact: true })).toBeVisible()
+  const alteracao = await supabase.from('materiais').select('banca,estilo_referencia,materiais_assuntos(assunto_id)').eq('id', registro.data!.id).single()
+  expect(alteracao.data).toMatchObject({ banca: 'Outra Banca de Exemplo', estilo_referencia: true, materiais_assuntos: [] })
+
+  await page.getByLabel('Filtrar por ingestão').selectOption('pronto')
+  await expect(page.getByText('Nenhum material corresponde aos filtros.')).toBeVisible()
+  await page.getByLabel('Filtrar por ingestão').selectOption('')
+  await page.getByRole('button', { name: 'Excluir ' + atualizado, exact: true }).click()
+  await page.getByRole('button', { name: 'Confirmar exclusão' }).click()
+  await expect(page.getByText('Nenhum material ainda.')).toBeVisible()
+  const excluido = await supabase.from('materiais').select('id').eq('id', registro.data!.id).maybeSingle()
+  expect(excluido.data).toBeNull()
+  const objeto = await supabase.storage.from('materiais').exists(registro.data!.storage_path)
+  expect(objeto.data).toBe(false)
+  expect(erros).toEqual([])
+})
+
+test('um envio interrompido pode ser retomado pelo mesmo cadastro', async ({ page }, dados) => {
+  test.skip(dados.project.name !== 'com-dados', 'O envio usa a prova fictícia.')
+  test.setTimeout(100_000)
+  const api = process.env.ESTUDOS_E2E_API!
+  const supabase = createClient(api, process.env.ESTUDOS_E2E_CHAVE_ADMIN!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+  const sufixo = randomUUID().slice(0, 8)
+  const conta = { email: 'retomar-' + sufixo + '@exemplo.test', papel: 'estudante' } as const
+  await criarConta(supabase, conta)
+  const titulo = 'Material para retomar ' + sufixo
+  const arquivo = { name: 'envio-ficticio.pdf', mimeType: 'application/pdf', buffer: pdfDeTeste() }
+  const envio = '**/storage/v1/object/materiais/**'
+
+  await entrar(page, conta)
+  await page.getByRole('link', { name: 'Materiais' }).click()
+  await page.getByRole('button', { name: 'Adicionar o primeiro PDF' }).click()
+  await page.getByLabel('Arquivo PDF').setInputFiles(arquivo)
+  await page.getByLabel('Título', { exact: true }).fill(titulo)
+  await page.route(envio, async (rota) => {
+    if (rota.request().method() !== 'POST') return rota.continue()
+    await rota.fulfill({
+      status: 503,
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      json: { statusCode: '503', error: 'ServiceUnavailable', message: 'Falha de teste' },
+    })
+  })
+  await page.getByRole('button', { name: 'Enviar PDF' }).click()
+  await expect(page.getByRole('alert')).toHaveText('O PDF não foi enviado. Selecione o mesmo arquivo para tentar novamente.')
+  await page.unroute(envio)
+  await page.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(page.getByText('Livro · Envio pendente')).toBeVisible()
+  const pendente = await supabase.from('materiais').select('id,storage_path').eq('titulo', titulo).single()
+  expect(pendente.error).toBeNull()
+  expect(pendente.data?.storage_path).toBeNull()
+
+  await page.getByRole('button', { name: 'Retomar envio' }).click()
+  await page.getByLabel('Arquivo PDF').setInputFiles({ ...arquivo, buffer: Buffer.concat([arquivo.buffer, Buffer.from('\n')]) })
+  await page.getByRole('button', { name: 'Enviar PDF' }).click()
+  await expect(page.getByRole('alert')).toHaveText('Selecione o mesmo PDF usado neste cadastro.')
+  await page.getByLabel('Arquivo PDF').setInputFiles(arquivo)
+  await page.getByRole('button', { name: 'Enviar PDF' }).click()
+  await expect(page.getByText('Livro · Enviado')).toBeVisible()
+  const concluido = await supabase.from('materiais').select('id,storage_path').eq('titulo', titulo).single()
+  expect(concluido.error).toBeNull()
+  expect(concluido.data?.id).toBe(pendente.data?.id)
+  expect(concluido.data?.storage_path).toBeTruthy()
+  await page.getByRole('button', { name: 'Excluir ' + titulo, exact: true }).click()
+  await page.getByRole('button', { name: 'Confirmar exclusão' }).click()
+  await expect(page.getByText('Nenhum material ainda.')).toBeVisible()
+})

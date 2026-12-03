@@ -48,11 +48,19 @@ Sem Docker, rode `bash testes-locais/testar.sh` em uma instância dedicada de Po
 2. Entre no app com a conta de teste e abra `/admin/onboarding`. Preencha o formulário com dados fictícios, clique em **Criar rascunho** e depois em **Ativar prova**.
 3. Envie o [JSON fictício de exemplo](../exemplos/edital-importacao.exemplo.json) em **Arquivo JSON do edital** ou monte a árvore em **Editar manualmente**. Revise a prévia e clique em **Salvar edital**. O próximo passo é **Enviar materiais**.
 
+## Testar o envio de materiais
+
+1. Entre no app local com uma conta de teste e uma prova fictícia ativa. Abra **Materiais** e clique em **Adicionar o primeiro PDF**.
+2. Crie um PDF fictício de até 50 MB e mantenha o arquivo fora do repositório. Selecione-o, preencha os dados e clique em **Enviar PDF**. Abra o material na lista e use **Abrir PDF original**. O arquivo fica no Storage, o serviço de arquivos do Supabase, em um espaço privado acessível aos membros do app.
+3. Busque pelo título ou filtre por tipo e estado de ingestão, que indica a etapa de processamento. Clique em **Editar**, altere os dados e clique em **Salvar alterações**. Para remover o arquivo e o cadastro, clique em **Excluir** e depois em **Confirmar exclusão**.
+
+Se a lista mostrar **Envio pendente**, clique em **Retomar envio** e selecione o mesmo PDF.
+
 ## Testar as telas
 
 Ligue o Docker Desktop. Rode `npx playwright install chromium` uma vez para instalar o navegador usado pelos testes. Depois rode `npm run test:e2e`.
 
-O comando inicia um Supabase separado nas portas 15421 (API), 15422 (banco) e 15424 (e-mail). A suíte cria as próprias contas e perfis fictícios. O banco de desenvolvimento permanece intacto.
+O comando inicia um Supabase separado nas portas 15421 (API), 15422 (banco) e 15424 (e-mail), com o Storage ativo. A suíte cria contas e perfis fictícios e gera o PDF de Materiais durante a execução. O banco de desenvolvimento permanece intacto.
 
 Rode `npm run test:e2e -- --project=vazio` para testar com as migrações e sem dados iniciais de estudo. Use `npm run test:e2e -- --project=com-dados` para aplicar também o `seed-dev.sql`, que cadastra uma prova fictícia.
 
