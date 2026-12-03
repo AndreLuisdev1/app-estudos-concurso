@@ -38,9 +38,9 @@
 | `.agents/skills/` | Skills do projeto (`migracao-banco`, `tela-com-estado-vazio`, `provedor-ia`, `prompt-e-esquema`, `encerrar-etapa` com conferidor de repositório público) e as 2 skills oficiais do Supabase copiadas (MIT) |
 | `.codex/` | `config.toml` (MCPs gratuitos, sem segredo), `rules/estudos.rules` (comandos que pedem aprovação) e `agents/documentador.toml` |
 | `docs/AMBIENTE-DEV.md`, `docs/skills-de-terceiros.md` | Guia do ambiente (Codex, MCPs, plugins, mapa Claude→Codex) e origem e licença das skills de terceiros |
-| `supabase/migrations/*.sql` | 8 migrações (extensões, tabelas, índices/gatilhos, funções, RLS, storage, configuração inicial, jobs). Sem dados de prova |
+| `supabase/migrations/*.sql` | 9 migrações (base do banco e correção da ativação via API). Sem dados de prova |
 | `supabase/seed-dev.sql` | Prova **de exemplo** para desenvolvimento local, sem dados pessoais. **Nunca em produção** |
-| `supabase/tests/*.sql` + `fixtures_base.psql` + `fixtures.psql` | 11 arquivos pgTAP, **215 asserções** (banco vazio, onboarding e gamificação incluídos) |
+| `supabase/tests/*.sql` + `fixtures_base.psql` + `fixtures.psql` | 12 arquivos pgTAP, **223 asserções** (banco vazio, onboarding e gamificação incluídos) |
 | `testes-locais/` | Stub do Supabase, `aplicar.sh` (banco vazio; `SEED=dev` aplica o seed), `testar.sh`, `cron-vazio.sql`, `cron-com-material.sql`, `edital-exemplo.sql`, `volume.sql` (precisa de `SEED=dev`), `saida/` (resultados, esquema gerado) |
 | `prompts/*.md` | Prompts iniciais: gerador, respondedor, auditor, estruturação de provas, OCR |
 | `esquemas/*.schema.json` | JSON Schema (2020-12) de cada saída de modelo |
@@ -929,12 +929,13 @@ André (P1) e dos materiais. Entregar o app à Julia = E15 concluída **e** E16 
 ---
 
 ## 16. Estratégia de testes e qualidade
-- **Banco:** pgTAP (`supabase/tests`), **215 asserções** em 2 fusos de sessão. Mantém o padrão do projeto da Rachel.
+- **Banco:** pgTAP (`supabase/tests`), **223 asserções** em 2 fusos de sessão. Mantém o padrão do projeto da Rachel.
   - `00_banco_vazio`: nada de prova/edital/material nas migrações; o cron (2 ciclos dos 4 jobs, como `postgres` sem JWT) não abre
     lote nem chama Edge Function; todas as RPCs de tela respondem com o banco vazio.
   - `09_gamificacao`: XP, meta, nível, teto de novas (`DL001`), Treino, modo efetivo, idempotência, sequência por data da resposta,
     proteção (cobre 2 dias, ganha em 7), perda de sequência, conquistas, RLS e privilégios.
   - `10_onboarding`: do banco vazio a `aguardar_precarga` (`importar_edital` idempotente e validado), guarda do cron sem trechos.
+  - `11_ativar_prova`: permissões, prova inativa fora da tela de estudo e repetição da ativação sem reescrever perfis.
   - **Os testes não dependem de seed.** `fixtures_base.psql` (usuários) e `fixtures.psql` (prova de teste) criam o que precisam.
 - **Lógica pura:** Vitest com cobertura mínima de 90% em `app/lib`.
 - **Edge Functions:** `deno test` com FakeAdapter e Postgres local.

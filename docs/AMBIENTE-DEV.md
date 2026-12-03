@@ -31,7 +31,7 @@ npm run db:reset:vazio
 npm run db:test
 ```
 
-O teste roda 215 asserções pgTAP, que verificam o banco com SQL, em dois fusos de sessão (`UTC` e `Pacific/Kiritimati`). Também simula o cron, o agendador de tarefas do banco. O cenário vazio espera zero lotes e zero chamadas. Com material fictício, o cenário espera um lote de 20 tarefas e uma chamada a `gerar-questoes`.
+O teste roda 223 asserções pgTAP, que verificam o banco com SQL, em dois fusos de sessão (`UTC` e `Pacific/Kiritimati`). Também simula o cron, o agendador de tarefas do banco. O cenário vazio espera zero lotes e zero chamadas. Com material fictício, o cenário espera um lote de 20 tarefas e uma chamada a `gerar-questoes`.
 
 Sem Docker, rode `bash testes-locais/testar.sh` em uma instância dedicada de PostgreSQL 17 com as extensões pgvector e pgTAP e o comando `pg_prove`. Use um superusuário local com acesso pelo socket Unix (por padrão, `/var/run/postgresql`). No Windows, use o WSL com o PostgreSQL instalado nele.
 
@@ -41,6 +41,12 @@ Sem Docker, rode `bash testes-locais/testar.sh` em uma instância dedicada de Po
 2. No `.env` da raiz, preencha `NUXT_PUBLIC_SUPABASE_URL` com `http://127.0.0.1:54421` e `NUXT_PUBLIC_SUPABASE_KEY` com a chave publicável local exibida pelo comando. O Git ignora o `.env`. Mantenha as chaves e os dados reais fora do repositório.
 3. Abra o Studio local em `http://127.0.0.1:54423`. Em **Authentication > Users**, crie uma conta com e-mail fictício de `exemplo.test`. No **SQL Editor**, associe o UUID da conta a uma linha de `public.perfis` com o papel `estudante` ou `admin`. Use o passo 4 da seção 7.6 do desenho com os dados da conta fictícia. Uma conta sem perfil vê «Acesso não liberado».
 4. Rode `npm run dev -- --host 127.0.0.1 --port 3000` e abra `http://127.0.0.1:3000/login`. Peça o link com o e-mail cadastrado. O Mailpit é a caixa de e-mail de teste e fica em `http://127.0.0.1:54424`. Abra o link da mensagem no mesmo navegador em que o solicitou.
+
+## Testar o cadastro da prova e do edital
+
+1. Em um banco local de teste, rode `npm run db:reset:vazio` antes de criar a conta fictícia e o perfil `admin` como descrito acima. O comando apaga os dados do banco local e reaplica as migrações.
+2. Entre no app com a conta de teste e abra `/admin/onboarding`. Preencha o formulário com dados fictícios, clique em **Criar rascunho** e depois em **Ativar prova**.
+3. Envie o [JSON fictício de exemplo](../exemplos/edital-importacao.exemplo.json) em **Arquivo JSON do edital** ou monte a árvore em **Editar manualmente**. Revise a prévia e clique em **Salvar edital**. O próximo passo é **Enviar materiais**.
 
 ## Testar as telas
 
