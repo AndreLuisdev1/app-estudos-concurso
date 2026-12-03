@@ -56,6 +56,14 @@ Sem Docker, rode `bash testes-locais/testar.sh` em uma instância dedicada de Po
 
 Se a lista mostrar **Envio pendente**, clique em **Retomar envio** e selecione o mesmo PDF.
 
+## Testar a extração de páginas
+
+Em **Materiais**, abra o detalhe de um PDF enviado e clique em **Extrair páginas**. O navegador lê o PDF e salva as páginas em blocos de até 20. Se a extração for interrompida, recarregue a tela e clique em **Retomar extração**. O app reaproveita as páginas que já estão no banco.
+
+O navegador guarda uma imagem JPEG de cada página com pouco texto no espaço privado `ocr-temp`. O material fica em **Aguardando OCR** até uma etapa posterior, em que o app reconhecerá o texto dessas imagens. Se todas as páginas tiverem texto suficiente, o material fica em **Aguardando fatiamento**.
+
+Rode `npm test` para testar a extração com PDFs de texto e de imagem gerados pelo Vitest. Os testes do Playwright usam o Storage local para verificar a extração de texto, a retomada após recarregar, o envio de JPEG ao espaço privado e a remoção da imagem ao excluir o material.
+
 ## Testar as telas
 
 Ligue o Docker Desktop. Rode `npx playwright install chromium` uma vez para instalar o navegador usado pelos testes. Depois rode `npm run test:e2e`.

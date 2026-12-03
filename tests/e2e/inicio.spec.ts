@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { gerarPdf } from '../fixtures/pdf'
 
 interface Conta {
   email: string
@@ -281,21 +282,7 @@ test('o curador ativa a prova e avança para materiais depois de importar e edit
 })
 
 function pdfDeTeste() {
-  const objetos = [
-    '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 120 120] /Resources << >> >>',
-  ]
-  let pdf = '%PDF-1.4\n'
-  const posicoes = objetos.map((objeto, indice) => {
-    const inicio = Buffer.byteLength(pdf)
-    pdf += `${indice + 1} 0 obj\n${objeto}\nendobj\n`
-    return String(inicio).padStart(10, '0') + ' 00000 n \n'
-  })
-  const indice = Buffer.byteLength(pdf)
-  pdf += `xref\n0 ${objetos.length + 1}\n0000000000 65535 f \n${posicoes.join('')}`
-  pdf += `trailer\n<< /Size ${objetos.length + 1} /Root 1 0 R >>\nstartxref\n${indice}\n%%EOF\n`
-  return Buffer.from(pdf)
+  return Buffer.from(gerarPdf(['texto']))
 }
 
 test('uma estudante envia, edita e exclui um PDF privado sem duplicar o arquivo', async ({ page }, dados) => {
@@ -351,6 +338,9 @@ test('uma estudante envia, edita e exclui um PDF privado sem duplicar o arquivo'
   await expect(page.getByText('Falha fictícia de processamento.')).toBeVisible()
   await page.getByRole('button', { name: 'Reprocessar' }).click()
   await expect(page.getByText('Material marcado para reprocessamento.')).toBeVisible()
+  await page.getByRole('button', { name: 'Extrair páginas' }).click()
+  await expect(page.getByText('Aguardando fatiamento', { exact: true })).toBeVisible()
+  await expect(page.getByText('1 de 1 páginas salvas')).toBeVisible()
   await page.getByRole('link', { name: 'Voltar para materiais' }).click()
 
   await page.getByRole('button', { name: 'Adicionar material' }).click()
@@ -433,4 +423,93 @@ test('um envio interrompido pode ser retomado pelo mesmo cadastro', async ({ pag
   await page.getByRole('button', { name: 'Excluir ' + titulo, exact: true }).click()
   await page.getByRole('button', { name: 'Confirmar exclusão' }).click()
   await expect(page.getByText('Nenhum material ainda.')).toBeVisible()
+})
+
+test('retoma a extração depois de recarregar e envia somente o JPEG da página escaneada', async ({ page }, dados) => {
+  test.skip(dados.project.name !== 'com-dados', 'A extração usa a prova fictícia.')
+  test.setTimeout(120_000)
+  const supabase = createClient(process.env.ESTUDOS_E2E_API!, process.env.ESTUDOS_E2E_CHAVE_ADMIN!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+  const sufixo = randomUUID().slice(0, 8)
+  const conta = { email: 'extracao-' + sufixo + '@exemplo.test', papel: 'estudante' } as const
+  await criarConta(supabase, conta)
+  const titulo = 'PDF misto fictício ' + sufixo
+  const arquivo = {
+    name: 'extracao-ficticia.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from(gerarPdf([...Array.from({ length: 20 }, () => 'texto' as const), 'imagem'])),
+  }
+
+  await page.setViewportSize({ width: 360, height: 800 })
+  await entrar(page, conta)
+  await page.getByRole('link', { name: 'Materiais' }).click()
+  await page.getByRole('button', { name: 'Adicionar o primeiro PDF' }).click()
+  await page.getByLabel('Arquivo PDF').setInputFiles(arquivo)
+  await page.getByLabel('Título', { exact: true }).fill(titulo)
+  await page.getByRole('button', { name: 'Enviar PDF' }).click()
+  await page.getByRole('link', { name: titulo, exact: true }).click()
+  const registro = await supabase.from('materiais').select('id').eq('titulo', titulo).single()
+  expect(registro.error).toBeNull()
+  const materialId = registro.data!.id
+  const rpcSalvar = '**/rest/v1/rpc/salvar_paginas'
+  const lotes: number[][] = []
+  let interromper = true
+  await page.route(rpcSalvar, async (rota) => {
+    const { p_paginas } = rota.request().postDataJSON() as { p_paginas: { pagina: number }[] }
+    lotes.push(p_paginas.map(({ pagina }) => pagina))
+    if (interromper && p_paginas[0]?.pagina === 21) {
+      return rota.fulfill({
+        status: 400,
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        json: { code: '22023', message: 'Falha fictícia' },
+      })
+    }
+    return rota.continue()
+  })
+  await page.getByRole('button', { name: 'Extrair páginas' }).click()
+  await expect(page.getByRole('alert')).toHaveText('Não foi possível salvar o bloco de páginas. Tente retomar a extração.')
+  await expect(page.getByText('20 de 21 páginas salvas')).toBeVisible()
+  await verificarTela(page)
+  await page.screenshot({ path: dados.outputPath('extracao-interrompida.png') })
+  const paginas = () => supabase.from('paginas_material').select('pagina,texto,precisa_ocr').eq('material_id', materialId).order('pagina')
+  expect((await paginas()).data).toHaveLength(20)
+
+  interromper = false
+  const erros = acompanharErros(page)
+  await page.reload()
+  await page.getByRole('button', { name: 'Retomar extração' }).click()
+  await expect(page.getByText('Aguardando OCR', { exact: true })).toBeVisible()
+  await expect(page.getByText('21 de 21 páginas salvas')).toBeVisible()
+  expect(lotes).toEqual([Array.from({ length: 20 }, (_, i) => i + 1), [21], [21]])
+  const extraidas = await paginas()
+  expect(extraidas.error).toBeNull()
+  expect(extraidas.data).toHaveLength(21)
+  expect(extraidas.data?.filter(pagina => pagina.precisa_ocr)).toEqual([{ pagina: 21, texto: '', precisa_ocr: true }])
+  expect(extraidas.data?.[0]?.texto).toBe('Primeira linha de um PDF ficticio.\nSegunda linha.')
+
+  const ocr = supabase.storage.from('ocr-temp')
+  const imagens = await ocr.list(materialId)
+  expect(imagens.data?.map(imagem => imagem.name)).toEqual(['21.jpg'])
+  const { data: publico } = ocr.getPublicUrl(`${materialId}/21.jpg`)
+  await expect(await page.request.get(publico.publicUrl)).not.toBeOK()
+  const { data: imagem, error } = await ocr.download(`${materialId}/21.jpg`)
+  expect(error).toBeNull()
+  expect(imagem?.type).toBe('image/jpeg')
+  const tamanho = await page.evaluate(async (bytes) => {
+    const bitmap = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: 'image/jpeg' }))
+    const dimensoes = [bitmap.width, bitmap.height]
+    bitmap.close()
+    return dimensoes
+  }, Array.from(new Uint8Array(await imagem!.arrayBuffer())))
+  expect(tamanho).toEqual([2000, 1334])
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await verificarTela(page)
+  await page.screenshot({ path: dados.outputPath('extracao-concluida.png') })
+  await page.getByRole('link', { name: 'Voltar para materiais' }).click()
+  await page.getByRole('button', { name: 'Excluir ' + titulo, exact: true }).click()
+  await page.getByRole('button', { name: 'Confirmar exclusão' }).click()
+  await expect(page.getByText('Nenhum material ainda.')).toBeVisible()
+  expect((await ocr.list(materialId)).data).toEqual([])
+  expect(erros).toEqual([])
 })

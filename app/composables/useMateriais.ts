@@ -1,8 +1,18 @@
+import { extrairPaginas } from '~/lib/extracao-pdf'
 import { hashPdf, type DadosMaterial, type Material } from '~/lib/material'
+import { comPdf, renderizarJpeg } from '~/utils/pdf'
 
 const camposMaterial = 'id,prova_id,tipo,titulo,autores,edicao,ano,descricao,banca,estilo_referencia,gabarito_oficial,status,erro,storage_path,tamanho_bytes,total_paginas,materiais_assuntos(assunto_id)'
 
 export class ErroMaterial extends Error {}
+
+async function comBloqueioMaterial(id: string, operar: () => Promise<void>) {
+  if (!navigator.locks) return operar()
+  return navigator.locks.request(`ingestao:${id}`, { ifAvailable: true }, async (bloqueio) => {
+    if (!bloqueio) throw new ErroMaterial('Este material está sendo processado em outra aba. Tente novamente.')
+    await operar()
+  })
+}
 
 export function useMateriais() {
   const { $supabase } = useNuxtApp()
@@ -121,6 +131,16 @@ export function useMateriais() {
 
   async function excluir(material: Material) {
     const supabase = cliente()
+    const imagens = supabase.storage.from('ocr-temp')
+    while (true) {
+      const { data, error } = await imagens.list(material.id, { limit: 100 })
+      if (error) throw new ErroMaterial('Não foi possível listar as imagens de OCR. Tente novamente.')
+      if (!data.length) break
+      const remocao = await imagens.remove(data.map(imagem => `${material.id}/${imagem.name}`))
+      if (remocao.error || remocao.data.length !== data.length) {
+        throw new ErroMaterial('Não foi possível excluir as imagens de OCR. Tente novamente.')
+      }
+    }
     const caminho = material.storage_path ?? `${material.prova_id}/${material.id}.pdf`
     const arquivo = await supabase.storage.from('materiais').remove([caminho])
     if (arquivo.error) throw new ErroMaterial('Não foi possível excluir o PDF. Tente novamente.')
@@ -143,23 +163,70 @@ export function useMateriais() {
     return data.signedUrl
   }
 
-  return { listar, ler, listarAssuntos, enviar, editar, excluir, reprocessar, linkPdf }
+  async function extrair(material: Material, progresso: (salvas: number, total: number) => void, sinal: AbortSignal) {
+    const supabase = cliente()
+
+    async function processar() {
+      sinal.throwIfAborted()
+      const atual = await ler(material.prova_id, material.id)
+      if (!atual?.storage_path || !['enviado', 'extraindo'].includes(atual.status)) {
+        throw new ErroMaterial('Este material não está aguardando extração. Confira o estado atualizado.')
+      }
+      const { data: arquivo, error } = await supabase.storage.from('materiais')
+        .download(atual.storage_path, {}, { signal: sinal })
+      if (error) throw new ErroMaterial('Não foi possível baixar o PDF. Tente retomar a extração.')
+
+      await comPdf(await arquivo.arrayBuffer(), async (pdf) => {
+        const salvas = new Set<number>()
+        // A Data API limita o número de linhas por resposta; a chave é única por material.
+        const limite = 500
+        for (let ultima = 0; ultima < pdf.numPages;) {
+          const consulta = await supabase.from('paginas_material').select('pagina').eq('material_id', atual.id)
+            .gt('pagina', ultima).lte('pagina', pdf.numPages).order('pagina').limit(limite)
+            .abortSignal(sinal).returns<{ pagina: number }[]>()
+          if (consulta.error) throw new ErroMaterial('Não foi possível consultar as páginas já salvas.')
+          for (const { pagina } of consulta.data) salvas.add(pagina)
+          const fim = consulta.data.at(-1)
+          if (!fim) break
+          ultima = fim.pagina
+        }
+
+        await extrairPaginas(pdf, salvas, {
+          progresso,
+          async enviarImagem(pagina) {
+            const jpeg = await renderizarJpeg(pagina, sinal)
+            sinal.throwIfAborted()
+            const { error } = await supabase.storage.from('ocr-temp')
+              .upload(`${atual.id}/${pagina.pageNumber}.jpg`, jpeg, { contentType: 'image/jpeg', upsert: true })
+            if (error) throw new ErroMaterial(`Não foi possível enviar a imagem da página ${pagina.pageNumber}. Tente retomar a extração.`)
+          },
+          async salvar(paginas, total) {
+            const { error } = await supabase.rpc('salvar_paginas', {
+              p_material: atual.id, p_paginas: paginas, p_total_paginas: total,
+            }).abortSignal(sinal)
+            if (error) throw new ErroMaterial('Não foi possível salvar o bloco de páginas. Tente retomar a extração.')
+          },
+        }, sinal)
+      })
+
+      sinal.throwIfAborted()
+      const conclusao = await supabase.rpc('finalizar_extracao', { p_material: atual.id }).abortSignal(sinal)
+      if (conclusao.error) throw new ErroMaterial('As páginas foram salvas. Retome a extração para tentar concluir.')
+    }
+
+    return comBloqueioMaterial(material.id, processar)
+  }
+
+  return {
+    listar, ler, listarAssuntos, enviar, editar, linkPdf, extrair,
+    excluir: (material: Material) => comBloqueioMaterial(material.id, () => excluir(material)),
+    reprocessar: (material: Material) => comBloqueioMaterial(material.id, () => reprocessar(material)),
+  }
 }
 
 async function contarPaginas(bytes: ArrayBuffer) {
   try {
-    const [{ getDocument, GlobalWorkerOptions }, { default: worker }] = await Promise.all([
-      import('pdfjs-dist/legacy/build/pdf.mjs'),
-      import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'),
-    ])
-    GlobalWorkerOptions.workerSrc = worker
-    const tarefa = getDocument({ data: new Uint8Array(bytes), stopAtErrors: true })
-    try {
-      return (await tarefa.promise).numPages
-    }
-    finally {
-      await tarefa.destroy()
-    }
+    return await comPdf(bytes, pdf => pdf.numPages)
   }
   catch {
     throw new ErroMaterial('Não foi possível ler as páginas. Confira se o PDF abre e não pede senha.')
