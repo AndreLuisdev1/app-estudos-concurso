@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "gerador.schema.json",
-  "title": "Saída do Modelo 1 (gerador)",
+  "title": "Sugestão de questão para revisão (gerador v2)",
   "type": "object",
   "additionalProperties": false,
   "required": ["status"],

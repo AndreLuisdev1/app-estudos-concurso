@@ -1,7 +1,7 @@
 begin;
 \ir fixtures.psql
 select plan(9);
-update public.provas set tamanho_lote = 2, max_tentativas_por_lote = 3 where id = '00000000-0000-4000-8000-000000000001';
+update public.provas set tamanho_lote = 2, max_tentativas_por_lote = 3, geracao_ativa = true where id = '00000000-0000-4000-8000-000000000001';
 select pg_temp.como_servico();
 select isnt(public.abrir_lote_se_necessario('00000000-0000-4000-8000-000000000001'), null, 'abre lote pequeno (2)');
 -- 3 tentativas: descarta 2, publica 1 => esgota tentativas e fecha

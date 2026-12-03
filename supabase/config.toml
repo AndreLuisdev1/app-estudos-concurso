@@ -27,3 +27,6 @@ additional_redirect_urls = ["http://localhost:3000/login", "http://127.0.0.1:300
 
 [functions.ingestao]
 verify_jwt = false
+
+[functions.gerar-questoes]
+verify_jwt = false

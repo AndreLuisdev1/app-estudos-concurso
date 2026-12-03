@@ -9,3 +9,6 @@ for (const nome of nomes) {
   const esquema = readFileSync(new URL('../esquemas/' + arquivo, import.meta.url), 'utf8')
   writeFileSync(new URL(arquivo, destino), esquema.replaceAll('\r\n', '\n'))
 }
+
+const prompt = readFileSync(new URL('../prompts/gerador.md', import.meta.url), 'utf8').replaceAll('\r\n', '\n')
+writeFileSync(new URL('../../gerar-questoes/prompt.ts', destino), 'export const promptGerador = ' + JSON.stringify(prompt) + '\n')

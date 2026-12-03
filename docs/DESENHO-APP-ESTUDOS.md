@@ -38,9 +38,9 @@
 | `.agents/skills/` | Skills do projeto (`migracao-banco`, `tela-com-estado-vazio`, `provedor-ia`, `prompt-e-esquema`, `encerrar-etapa` com conferidor de repositório público) e as 2 skills oficiais do Supabase copiadas (MIT) |
 | `.codex/` | `config.toml` (MCPs gratuitos, sem segredo), `rules/estudos.rules` (comandos que pedem aprovação) e `agents/documentador.toml` |
 | `docs/AMBIENTE-DEV.md`, `docs/skills-de-terceiros.md` | Guia do ambiente (Codex, MCPs, plugins, mapa Claude→Codex) e origem e licença das skills de terceiros |
-| `supabase/migrations/*.sql` | 10 migrações (base do banco, ativação via API e cotas de IA). Sem dados de prova |
+| `supabase/migrations/*.sql` | 13 migrações (base do banco, ativação, cotas e importação/revisão). Sem dados de prova |
 | `supabase/seed-dev.sql` | Prova **de exemplo** para desenvolvimento local, sem dados pessoais. **Nunca em produção** |
-| `supabase/tests/*.sql` + `fixtures_base.psql` + `fixtures.psql` | 13 arquivos pgTAP, **239 asserções** (inclui banco vazio, onboarding, gamificação e cotas) |
+| `supabase/tests/*.sql` + `fixtures_base.psql` + `fixtures.psql` | 14 arquivos pgTAP, **257 asserções** (inclui importação, revisão e reposição) |
 | `testes-locais/` | Stub do Supabase, `aplicar.sh` (banco vazio; `SEED=dev` aplica o seed), `testar.sh`, `cron-vazio.sql`, `cron-com-material.sql`, `edital-exemplo.sql`, `volume.sql` (precisa de `SEED=dev`), `saida/` (resultados, esquema gerado) |
 | `prompts/*.md` | Prompts iniciais: gerador, respondedor, auditor, estruturação de provas, OCR |
 | `esquemas/*.schema.json` | JSON Schema (2020-12) de cada saída de modelo |
@@ -568,7 +568,9 @@ O gerador recebe os trechos do assunto, exemplos aprovados da base inicial para 
 
 ### 9.4 Transição do banco existente
 
-Na E9, uma migração nova ajustará a publicação, as permissões e os jobs do fluxo anterior. Hoje `publicar_questao` recebe uma tarefa de geração e a configuração inicial de `geracao_ativa` permite abrir lotes automaticamente. O novo fluxo precisa gravar pendências, reservar a aprovação ao admin e deixar a reposição desligada até a escolha dele, inclusive nas provas existentes. Preservar questões, respostas, contestações e histórico. O contrato da importação e o esquema do gerador terão exemplos fictícios para os testes. Os antigos prompts de respondedor e auditor ficam como registro do desenho anterior.
+A E9 permite importar pelo RPC `importar_lote_questoes` e revisar pelo RPC `revisar_questao_gerada`, ambos reservados ao admin. A procedência fica no identificador do lote de importação ou no lote de reposição. O RPC interno `publicar_questao` grava sugestões em revisão. O contador histórico `lotes_geracao.aprovadas` conta sugestões gravadas pelo gerador, e a aprovação humana é consultada em `questoes.status`. A reposição começa desligada também nas provas existentes. As questões e o histórico anteriores são preservados. Os antigos prompts de respondedor e auditor registram o desenho anterior.
+
+O lote usa o esquema `esquemas/lote-questoes.schema.json` e localiza o PDF pelo SHA-256 e pela página. O gerador v2 recupera trechos de materiais prontos, priorizando os vinculados ao assunto e a relevância textual. Salva a sugestão validada antes de gravar a pendência, para retomar sem repetir a geração. A função processa uma tarefa por chamada.
 
 ---
 
@@ -830,7 +832,7 @@ Pontos de projeto:
 
 ### 15.2 Etapas (E0–E16)
 
-**Retomada em 03/12/2026.** A E8 está em andamento. Ao retomar, concluir os adaptadores e as cotas para ingestão e reposição com os testes locais. A E9 começa pela importação privada e pela revisão no servidor. A reposição usa esse mesmo caminho antes de chegar ao estoque.
+**Retomada em 03/12/2026.** A E8 entrou na `main` pelo PR #9. A E9 implementa a importação privada, a revisão no servidor e a reposição opcional.
 
 Cada etapa termina com **commit + CI verde**. Testes obrigatórios por camada:
 - **Vitest:** lógica pura.
@@ -866,7 +868,7 @@ André (P1) e dos materiais. Entregar o app à Julia = E15 concluída **e** E16 
 ---
 
 ## 16. Estratégia de testes e qualidade
-- **Banco:** pgTAP (`supabase/tests`), **239 asserções** em 2 fusos de sessão. Mantém o padrão do projeto da Rachel.
+- **Banco:** pgTAP (`supabase/tests`), **257 asserções** em 2 fusos de sessão.
   - `00_banco_vazio`: nada de prova/edital/material nas migrações; o cron (2 ciclos dos 4 jobs, como `postgres` sem JWT) não abre
     lote nem chama Edge Function; todas as RPCs de tela respondem com o banco vazio.
   - `09_gamificacao`: XP, meta, nível, teto de novas (`DL001`), Treino, modo efetivo, idempotência, sequência por data da resposta,
@@ -889,7 +891,11 @@ André (P1) e dos materiais. Entregar o app à Julia = E15 concluída **e** E16 
 | `npm run lint` e `npm run typecheck` | Ambos passaram |
 | `supabase db advisors` local | Sem erros. Dois avisos anteriores à E8 sobre as políticas de leitura de `materiais_assuntos` e o esquema da extensão `pg_net` |
 
-Pendências de verificação da E8 no GitHub: executar o check `verificar` no PR.
+### 16.2 Verificação da E9
+
+- `npm run db:test` cobre importação por item, reenvio, isolamento por prova, citações, publicação pelo admin e o cron com reposição desligada ou habilitada.
+- O Deno verifica o exemplo de lote, o prompt v2, a chamada com exemplos aprovados, o 429 e a retomada da sugestão salva.
+- Pendências: check `verificar` no PR da E9 e avaliação da reposição com modelos reais na E10.
 
 ---
 

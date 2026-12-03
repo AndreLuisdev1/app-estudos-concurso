@@ -41,6 +41,7 @@ reset role;
 -- guarda do cron: sem trechos com embedding (ou abaixo do mínimo) não abre lote
 update public.materiais set status = 'pronto', erro = null, total_paginas = 1 where id = 'aaaaaaaa-0000-4000-8000-0000000000a1';
 select pg_temp.como_servico();
+update public.provas set geracao_ativa = true where id = :prova;
 select is(public.abrir_lote_se_necessario(:prova), null, 'prova pronta sem trechos: cron não abre lote');
 reset role;
 insert into public.trechos (prova_id, material_id, ordem, pagina_inicio, pagina_fim, texto, embedding, modelo_embedding)

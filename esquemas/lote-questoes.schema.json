@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "lote-questoes.schema.json",
+  "title": "Lote privado de questões do ChatGPT",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["versao", "lote", "questoes"],
+  "properties": {
+    "versao": { "const": 1 },
+    "lote": { "type": "string", "pattern": "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$" },
+    "questoes": {
+      "type": "array", "minItems": 1, "maxItems": 100,
+      "items": {
+        "type": "object",
+        "required": ["assunto", "enunciado", "alternativas", "gabarito", "justificativa", "citacoes"],
+        "properties": {
+          "assunto": { "type": "string", "minLength": 1 },
+          "enunciado": { "type": "string", "minLength": 20, "maxLength": 2500 },
+          "alternativas": {
+            "type": "array", "minItems": 2, "maxItems": 6,
+            "items": {
+              "type": "object", "required": ["letra", "texto"],
+              "properties": {
+                "letra": { "type": "string", "pattern": "^[A-F]$" },
+                "texto": { "type": "string", "minLength": 1, "maxLength": 600 }
+              }
+            }
+          },
+          "gabarito": { "type": "string", "pattern": "^[A-F]$" },
+          "justificativa": { "type": "string", "minLength": 40, "maxLength": 2000 },
+          "citacoes": {
+            "type": "array", "minItems": 1, "maxItems": 6,
+            "items": {
+              "type": "object", "required": ["material_sha256", "pagina", "citacao"],
+              "properties": {
+                "material_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+                "pagina": { "type": "integer", "minimum": 1 },
+                "citacao": { "type": "string", "minLength": 20, "maxLength": 600 }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

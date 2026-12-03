@@ -1,0 +1,23 @@
+{
+  "versao": 1,
+  "lote": "00000000-0000-4000-8000-000000000050",
+  "questoes": [
+    {
+      "assunto": "1",
+      "enunciado": "Qual cor identifica a caixa de demonstração?",
+      "alternativas": [
+        { "letra": "A", "texto": "Azul" },
+        { "letra": "B", "texto": "Verde" }
+      ],
+      "gabarito": "A",
+      "justificativa": "O manual fictício identifica a caixa de demonstração pela cor azul.",
+      "citacoes": [
+        {
+          "material_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "pagina": 1,
+          "citacao": "A caixa de demonstração é identificada pela cor azul."
+        }
+      ]
+    }
+  ]
+}

@@ -49,6 +49,16 @@ const casos: Record<EtapaJson, { validos: unknown[]; invalidos: unknown[] }> = {
 }
 
 const ajv = new Ajv2020({ strict: true })
+Deno.test('contrato de importação aceita o lote fictício e rejeita a saída sem fonte', async () => {
+  const esquema = JSON.parse(await Deno.readTextFile(new URL('../../../../esquemas/lote-questoes.schema.json', import.meta.url)))
+  const lote = JSON.parse(await Deno.readTextFile(new URL('../../../../exemplos/lote-questoes.exemplo.json', import.meta.url)))
+  assert.equal(ajv.validateSchema(esquema), true)
+  const validar = ajv.compile(esquema)
+  assert.equal(validar(lote), true)
+  lote.questoes[0].citacoes = []
+  assert.equal(validar(lote), false)
+})
+
 for (const etapa of Object.keys(esquemas) as EtapaJson[]) {
   Deno.test(`Zod e JSON Schema 2020-12 concordam em ${etapa}`, async () => {
     const fonte = new URL(`../../../../esquemas/${etapa}.schema.json`, import.meta.url)
