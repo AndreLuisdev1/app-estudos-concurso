@@ -24,3 +24,6 @@ port = 54427
 enable_signup = false
 site_url = "http://127.0.0.1:3000"
 additional_redirect_urls = ["http://localhost:3000/login", "http://127.0.0.1:3000/login", "http://127.0.0.1:4173/login"]
+
+[functions.ingestao]
+verify_jwt = false

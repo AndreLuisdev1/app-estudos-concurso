@@ -74,7 +74,20 @@ npm test -- tests/unit/fatiamento.test.ts tests/unit/citacoes.test.ts tests/unit
 
 O Vitest usa exemplos fictícios. Os casos de normalização de citações incluem os exemplos do [pgTAP 02](../supabase/tests/02_validacao_questoes.sql) para conferir que TypeScript e SQL tratam hifens, aspas, maiúsculas e espaços do mesmo jeito.
 
-A integração das bibliotecas ao processamento entra na ingestão (E7) e na geração de questões (E9).
+O fatiamento entra no fluxo de ingestão na E7. A verificação de citações e o embaralhamento entram na geração de questões, na E9.
+
+## Testar a ingestão
+
+Rode os comandos abaixo na raiz do repositório. O npm executa a versão fixa do Deno. O primeiro comando confere os tipos da função `ingestao` e o segundo roda os testes.
+
+```bash
+npm exec --yes --package=deno@2.9.6 -- deno check --frozen --config supabase/functions/deno.json supabase/functions/ingestao/index.ts
+npm exec --yes --package=deno@2.9.6 -- deno test --frozen --config supabase/functions/deno.json --allow-read=prompts/ocr.md supabase/functions
+```
+
+O `FakeAdapter` simula os provedores de IA no teste do fluxo, desde o OCR pendente até o material pronto. Os testes também verificam a espera indicada pelo cabeçalho `Retry-After` quando a API responde com limite de cota e a rejeição de chamadas sem o cabeçalho `x-cron-secret` válido. A suíte usa respostas fictícias e roda sem chaves de provedor.
+
+Quando publicada, a função usará os planos gratuitos previstos no desenho. O Gemini transcreve a imagem em texto puro. O modelo `bge-m3` do Cloudflare Workers AI converte trechos de texto em vetores para busca por similaridade. A chamada ao Cloudflare usa o formato da API de embeddings da OpenAI. O deploy remoto está previsto para a E15.
 
 ## Testar as telas
 
