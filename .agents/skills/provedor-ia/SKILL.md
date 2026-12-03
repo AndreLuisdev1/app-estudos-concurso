@@ -25,7 +25,7 @@ Regras: custo zero, cota respeitada, nenhuma chamada real em teste, troca de mod
 ## Testes
 
 - `FakeAdapter` (crie em `_shared/provedores/fake.ts` se ainda não existir): respostas programadas (sucesso, JSON inválido, 429 com `Retry-After`, 503, timeout). Nenhum teste de CI chama API real.
-- `deno test` cobrindo: saída válida, saída inválida com retry, 429 (adia, não descarta), cota estourada, troca de família no auditor, chave ausente (erro claro, sem vazar).
+- Cubra com `deno test` a saída válida, JSON inválido com nova tentativa, adiamento por 429 ou cota esgotada, troca de modelo após falha transitória e erro de chave ausente sem expor o segredo.
 - Teste de contrato que roda os mesmos casos em todo adaptador real contra um servidor HTTP falso local.
 - Avaliação com modelo real é um passo **manual** do André, via harness (E10), nunca no CI.
 

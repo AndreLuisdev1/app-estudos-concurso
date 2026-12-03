@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { criarProvedores, interpretarRetryAfter, PROMPT_OCR } from './http.ts'
-import { ErroDeCota, ErroDeProvedor } from './ingestao.ts'
+import { ErroDeCota, ErroDeProvedor } from './provedores.ts'
 
-const GEMINI = { id: 'gemini:ficticio', provedor: 'gemini', modelo: 'ficticio' }
-const CLOUDFLARE = { id: 'cloudflare:ficticio', provedor: 'cloudflare', modelo: '@cf/baai/bge-m3' }
+const GEMINI = { id: 'gemini:ficticio', provedor: 'gemini', modelo: 'ficticio', familia: 'google' }
+const CLOUDFLARE = { id: 'cloudflare:ficticio', provedor: 'cloudflare', modelo: '@cf/baai/bge-m3', familia: 'baai' }
 const AGORA = Date.UTC(2026, 0, 1, 23)
 const sinal = new AbortController().signal
 
@@ -42,6 +42,21 @@ Deno.test('adaptador Cloudflare envia o lote e ordena os vetores pelo índice de
   assert.deepEqual(await adaptadores.embutir(CLOUDFLARE, ['Trecho fictício.', 'Outro trecho fictício.'], sinal), {
     dados: [vetor, segundo], entrada: 12, status: 200,
   })
+})
+
+Deno.test('Gemini Embedding processa um texto por reserva e pede 1.024 dimensões', async () => {
+  const vetor = Array.from({ length: 1024 }, () => 0.125)
+  const adaptadores = criarProvedores(() => 'valor-ficticio', async (url, opcoes) => {
+    assert.equal(String(url), 'https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-2:embedContent')
+    assert.deepEqual(JSON.parse(String(opcoes?.body)), {
+      content: { parts: [{ text: 'Trecho fictício.' }] }, outputDimensionality: 1024,
+    })
+    return Response.json({ embedding: { values: vetor } })
+  })
+  const gemini = adaptadores.embedding({ ...GEMINI, modelo: 'gemini-embedding-2' })
+  assert.equal(gemini.dimensoes, 1024)
+  assert.deepEqual((await gemini.embutir(['Trecho fictício.'], sinal)).dados, [vetor])
+  await assert.rejects(gemini.embutir(['Primeiro', 'Segundo'], sinal), { message: 'lote_gemini_invalido' })
 })
 
 Deno.test('429 respeita Retry-After em segundos e em data HTTP; cota diária do Cloudflare espera meia-noite UTC', async () => {

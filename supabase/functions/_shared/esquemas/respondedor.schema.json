@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "respondedor.schema.json",
+  "title": "Saída do Modelo 2 (respondedor cego)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["resposta", "confianca", "outras_defensaveis", "raciocinio", "citacoes"],
+  "properties": {
+    "resposta": { "type": "string", "pattern": "^([A-F]|NENHUMA)$", "description": "NENHUMA = o material não permite responder" },
+    "confianca": { "type": "number", "minimum": 0, "maximum": 1 },
+    "outras_defensaveis": { "type": "array", "items": { "type": "string", "pattern": "^[A-F]$" }, "description": "Alternativas que também poderiam ser consideradas corretas pelo material" },
+    "raciocinio": { "type": "string", "maxLength": 1200 },
+    "citacoes": {
+      "type": "array", "maxItems": 6,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["trecho_id", "citacao"],
+        "properties": { "trecho_id": { "type": "integer" }, "citacao": { "type": "string", "minLength": 20, "maxLength": 600 } }
+      }
+    }
+  }
+}

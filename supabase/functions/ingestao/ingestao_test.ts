@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { FakeAdapter } from '../_shared/provedores/fake.ts'
-import { ErroDeCota } from '../_shared/provedores/ingestao.ts'
+import { ErroDeCota } from '../_shared/provedores/provedores.ts'
 import { criarHandler, type BancoIngestao, type Dependencias, type Material, type StatusIngestao } from './handler.ts'
 
 const AGORA = Date.UTC(2026, 0, 1)
 const SEGREDO = 'segredo-ficticio'
-const OCR = { id: 'gemini:ficticio', modelo: 'ficticio', provedor: 'gemini' }
-const EMBEDDING = { id: 'cloudflare:ficticio', modelo: 'ficticio', provedor: 'cloudflare' }
+const OCR = { id: 'gemini:ficticio', modelo: 'ficticio', provedor: 'gemini', familia: 'google' }
+const EMBEDDING = { id: 'cloudflare:ficticio', modelo: 'ficticio', provedor: 'cloudflare', familia: 'baai' }
 const vetor = Array.from({ length: 1024 }, () => 0.5)
 
 function cenario() {
@@ -83,6 +83,9 @@ function cenario() {
     registrarExecucao(registro) {
       eventos.push(['execucao', registro])
       return Promise.resolve()
+    },
+    proximaCota() {
+      return Promise.resolve(null)
     },
   }
   const deps: Dependencias = { banco, provedores: fake, agora: () => AGORA }

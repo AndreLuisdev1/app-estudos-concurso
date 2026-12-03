@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gerador.schema.json",
+  "title": "Saída do Modelo 1 (gerador)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["status"],
+  "properties": {
+    "status": { "type": "string", "enum": ["ok", "recusa"] },
+    "motivo_recusa": { "type": "string", "maxLength": 500 },
+    "questao": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enunciado", "alternativas", "gabarito", "justificativa", "por_que_as_outras_estao_erradas"],
+      "properties": {
+        "enunciado": { "type": "string", "minLength": 20, "maxLength": 2500 },
+        "alternativas": {
+          "type": "array", "minItems": 2, "maxItems": 6,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["letra", "texto"],
+            "properties": {
+              "letra": { "type": "string", "pattern": "^[A-F]$" },
+              "texto": { "type": "string", "minLength": 1, "maxLength": 600 }
+            }
+          }
+        },
+        "gabarito": { "type": "string", "pattern": "^[A-F]$" },
+        "justificativa": { "type": "string", "minLength": 40, "maxLength": 2000 },
+        "por_que_as_outras_estao_erradas": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["letra", "motivo"],
+            "properties": { "letra": { "type": "string", "pattern": "^[A-F]$" }, "motivo": { "type": "string", "maxLength": 500 } }
+          }
+        }
+      }
+    },
+    "citacoes": {
+      "type": "array", "minItems": 1, "maxItems": 6,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["trecho_id", "citacao", "sustenta"],
+        "properties": {
+          "trecho_id": { "type": "integer" },
+          "citacao": { "type": "string", "minLength": 20, "maxLength": 600, "description": "Cópia LITERAL de parte do trecho" },
+          "sustenta": { "type": "string", "description": "Letra (A-F) ou 'enunciado'", "pattern": "^([A-F]|enunciado)$" }
+        }
+      }
+    }
+  }
+}

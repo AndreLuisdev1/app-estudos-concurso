@@ -1,6 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.120.0'
 import type { PaginaTexto } from '../_shared/citacoes.ts'
-import type { Modelo } from '../_shared/provedores/ingestao.ts'
+import { criarBancoProvedores } from '../_shared/provedores/banco.ts'
+import type { Modelo } from '../_shared/provedores/provedores.ts'
 import type { BancoIngestao, Material, StatusIngestao } from './handler.ts'
 
 const mensagens: Record<string, string> = {
@@ -23,6 +24,7 @@ export function criarBanco(url: string, chave: string, sinal: AbortSignal): Banc
     global: { fetch: (entrada, opcoes) => fetch(entrada, { ...opcoes, signal: sinal }) },
   })
   const imagens = banco.storage.from('ocr-temp')
+  const provedores = criarBancoProvedores(banco)
 
   async function conferirReserva(material: Material) {
     const reserva = conferir(await banco.from('materiais').select('id').eq('id', material.id)
@@ -31,6 +33,7 @@ export function criarBanco(url: string, chave: string, sinal: AbortSignal): Banc
   }
 
   return {
+    ...provedores,
     async reivindicar(status: StatusIngestao) {
       return conferir(await banco.rpc('reivindicar_material', {
         p_status: status, p_lease_segundos: 170,
@@ -94,28 +97,13 @@ export function criarBanco(url: string, chave: string, sinal: AbortSignal): Banc
     },
     async escolherModelo(etapa, tokens) {
       if (etapa === 'ocr') {
-        return conferir(await banco.rpc('escolher_modelo', {
-          p_etapa: etapa, p_tokens_estimados: tokens,
-        }).maybeSingle<Modelo>(), 'escolher_modelo') ?? null
+        return provedores.escolherModelo(etapa, tokens)
       }
       const configuracao = conferir(await banco.from('configuracoes').select('valor')
         .eq('chave', 'embedding_modelo_ativo').single<{ valor: string }>(), 'ler_modelo_embedding')
-      return conferir(await banco.from('provedores_modelo').select('id,modelo,provedor').eq('id', configuracao.valor)
+      return conferir(await banco.from('provedores_modelo').select('id,modelo,provedor,familia').eq('id', configuracao.valor)
         .eq('ativo', true).eq('uso_producao_permitido', true).contains('papeis', ['embedding']).maybeSingle<Modelo>(),
       'ler_modelo_embedding') ?? null
-    },
-    async reservarCota(modelo, tokens) {
-      return conferir(await banco.rpc('reservar_cota', {
-        p_modelo: modelo, p_tokens_estimados: tokens,
-      }), 'reservar_cota') === true
-    },
-    async registrarExecucao(registro) {
-      conferir(await banco.rpc('registrar_execucao', {
-        p_modelo: registro.modelo, p_etapa: registro.etapa, p_material: registro.material,
-        p_tokens_estimados: registro.estimados, p_tokens_entrada: registro.entrada,
-        p_tokens_saida: registro.saida, p_latencia_ms: registro.latencia, p_http_status: registro.status,
-        p_sucesso: registro.sucesso, p_erro: registro.erro, p_bloquear_ate: registro.bloquearAte,
-      }), 'registrar_execucao')
     },
   }
 }
