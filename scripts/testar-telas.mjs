@@ -32,7 +32,7 @@ try {
   writeFileSync(join(pastaSupabase, 'config.toml'), configuracao)
   configurado = true
 
-  const servicosExcluidos = 'realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor'
+  const servicosExcluidos = 'realtime,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor'
   const inicio = supabase(['start', '-x', servicosExcluidos], ['ignore', 'pipe', 'inherit'])
   if (inicio.status !== 0) throw new Error('Não foi possível iniciar o Supabase isolado para os testes.')
   const status = supabase(['status', '-o', 'json'], ['ignore', 'pipe', 'inherit'])
