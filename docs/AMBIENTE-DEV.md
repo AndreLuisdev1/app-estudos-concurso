@@ -64,6 +64,18 @@ O navegador guarda uma imagem JPEG de cada página com pouco texto no espaço pr
 
 Rode `npm test` para testar a extração com PDFs de texto e de imagem gerados pelo Vitest. Os testes do Playwright usam o Storage local para verificar a extração de texto, a retomada após recarregar, o envio de JPEG ao espaço privado e a remoção da imagem ao excluir o material.
 
+## Testar o fatiamento, as citações e o embaralhamento
+
+Rode o comando abaixo para verificar as três bibliotecas da E6. Use `npm test` para rodar a suíte completa e conferir a cobertura de `app/lib`, que mede quanto código os testes exercitam.
+
+```bash
+npm test -- tests/unit/fatiamento.test.ts tests/unit/citacoes.test.ts tests/unit/embaralhar.test.ts --coverage.enabled=false
+```
+
+O Vitest usa exemplos fictícios. Os casos de normalização de citações incluem os exemplos do [pgTAP 02](../supabase/tests/02_validacao_questoes.sql) para conferir que TypeScript e SQL tratam hifens, aspas, maiúsculas e espaços do mesmo jeito.
+
+A integração das bibliotecas ao processamento entra na ingestão (E7) e na geração de questões (E9).
+
 ## Testar as telas
 
 Ligue o Docker Desktop. Rode `npx playwright install chromium` uma vez para instalar o navegador usado pelos testes. Depois rode `npm run test:e2e`.
