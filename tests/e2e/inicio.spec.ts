@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type ConsoleMessage, type Page } from '@playwright/test'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { gerarPdf } from '../fixtures/pdf'
 
@@ -59,11 +59,11 @@ async function criarConta(supabase: SupabaseClient, conta: Conta) {
   return data.user.id
 }
 
-function acompanharErros(page: Page) {
+function acompanharErros(page: Page, esperado?: (mensagem: ConsoleMessage) => boolean) {
   const erros: string[] = []
   page.on('pageerror', (erro) => erros.push(erro.message))
   page.on('console', (mensagem) => {
-    if (mensagem.type() === 'error' || /hydration|NUXT_E4011/i.test(mensagem.text())) erros.push(mensagem.text())
+    if (!esperado?.(mensagem) && (mensagem.type() === 'error' || /hydration|NUXT_E4011/i.test(mensagem.text()))) erros.push(mensagem.text())
   })
   return erros
 }
@@ -367,6 +367,85 @@ test('o curador ativa a prova e avança para materiais depois de importar e edit
 function pdfDeTeste() {
   return Buffer.from(gerarPdf(['texto']))
 }
+
+test('estudo registra uma tentativa, mostra fonte e meta, respeita o teto e mantém o treino', async ({ page }, dados) => {
+  test.skip(dados.project.name !== 'com-dados', 'O estudo usa a prova fictícia.')
+  test.setTimeout(120_000)
+  const banco = createClient(process.env.ESTUDOS_E2E_API!, process.env.ESTUDOS_E2E_CHAVE_ADMIN!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+  const marca = randomUUID()
+  const conta = { email: `estudo-${marca.slice(0, 8)}@exemplo.test`, papel: 'estudante' } as const
+  const usuario = await criarConta(banco, conta)
+  const { data: prova } = await banco.from('provas').select('id').eq('nome', 'Prova de exemplo').single()
+  const { data: assunto } = await banco.from('assuntos').select('id').eq('prova_id', prova!.id).eq('codigo', '1').single()
+  const { data: adminBanco } = await banco.from('perfis').select('id').eq('papel', 'admin').limit(1).single()
+  const material = randomUUID()
+  const segunda = randomUUID()
+  const primeira = randomUUID()
+  const fonte = 'Esta é uma fonte fictícia para conferir a referência completa no estudo.'
+  const alternativas = ['A', 'B', 'C', 'D', 'E'].map(letra => ({ letra, texto: `Opção ${letra}` }))
+  try {
+    expect((await banco.from('materiais').insert({ id: material, prova_id: prova!.id, criado_por: adminBanco!.id,
+      tipo: 'livro', titulo: 'Fonte fictícia de estudo', status: 'pronto' })).error).toBeNull()
+    expect((await banco.from('paginas_material').insert({ material_id: material, pagina: 1, texto: fonte, origem: 'pdf_texto' })).error).toBeNull()
+    expect((await banco.from('questoes').insert([primeira, segunda].map(id => ({ id, prova_id: prova!.id, assunto_id: assunto!.id,
+      enunciado: `Questão fictícia ${id}`, origem: 'gerada', alternativas, gabarito: 'A', justificativa: fonte, status: 'aprovada', hash_conteudo: '' })))).error).toBeNull()
+    expect((await banco.from('questao_citacoes').insert({ questao_id: primeira, material_id: material, pagina: 1,
+      citacao: fonte, papel: 'gerador', verificada: true })).error).toBeNull()
+    await page.setViewportSize({ width: 360, height: 800 })
+    let esperaTeto = false
+    const erros = acompanharErros(page, mensagem => esperaTeto
+      && mensagem.location().url.endsWith('/rest/v1/rpc/registrar_resposta')
+      && /status of 400 \(Bad Request\)/.test(mensagem.text()))
+    await entrar(page, conta)
+    await page.getByRole('button', { name: 'Alterar meta' }).click()
+    await page.getByLabel('Meta diária').fill('1')
+    await page.getByRole('button', { name: 'Salvar meta' }).click()
+    await expect(page.getByText('Meta atualizada.')).toBeVisible()
+    await page.getByLabel('Assunto').selectOption(assunto!.id)
+    await expect(page.getByRole('link', { name: 'Abrir questão' })).toBeVisible()
+    await page.goto(`/questoes/${primeira}`)
+    await page.getByRole('radio', { name: 'B. Opção B' }).check()
+    await page.getByRole('button', { name: 'Confirmar resposta' }).click({ clickCount: 2 })
+    await expect(page.getByText('Resposta errada. Gabarito: A')).toBeVisible()
+    await expect(page.getByText('+20 XP', { exact: true })).toBeVisible()
+    await expect(page.getByText('Sequência: 1 dia')).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Abrir material' })).toHaveAttribute('href', `/materiais/${material}?pagina=1`)
+    expect((await banco.from('respostas').select('id', { count: 'exact', head: true }).eq('usuario_id', usuario)).count).toBe(1)
+    await verificarTela(page)
+    expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true)
+    await page.screenshot({ path: dados.outputPath('estudo-360.png') })
+    await page.getByRole('link', { name: 'Abrir material' }).click()
+    await expect(page.getByRole('heading', { name: 'Página 1' })).toBeVisible()
+    await expect(page.getByText(fonte, { exact: true })).toBeVisible()
+    expect((await banco.from('respostas').insert(Array.from({ length: 19 }, () => ({ usuario_id: usuario, questao_id: primeira,
+      alternativa: 'B', correta: false, modo: 'nova', respondida_em: new Date().toISOString(), id_cliente: randomUUID() })))).error).toBeNull()
+    await page.goto(`/questoes/${segunda}`)
+    await page.getByRole('radio', { name: 'A. Opção A' }).check()
+    esperaTeto = true
+    const [rejeicao] = await Promise.all([
+      page.waitForResponse(resposta => resposta.url().endsWith('/rest/v1/rpc/registrar_resposta') && resposta.status() === 400),
+      page.getByRole('button', { name: 'Confirmar resposta' }).click(),
+    ])
+    expect(await rejeicao.json()).toMatchObject({ code: 'DL001' })
+    await expect(page.getByText(/Você fez as 20 questões novas de hoje/)).toBeVisible()
+    esperaTeto = false
+    await page.getByRole('link', { name: 'Abrir Treino' }).click()
+    await page.getByRole('link', { name: 'Abrir questão' }).click()
+    await page.getByRole('button', { name: 'Contestar questão' }).click()
+    await page.getByRole('button', { name: 'Confirmar contestação' }).click()
+    await expect(page.getByText('Questão contestada e retirada do estoque.')).toBeVisible()
+    await page.getByRole('link', { name: 'Voltar para a fila' }).click()
+    await expect(page.getByText('Nada para revisar.')).toBeVisible()
+    expect(erros).toEqual([])
+  }
+  finally {
+    await banco.auth.admin.deleteUser(usuario)
+    await banco.from('questoes').delete().in('id', [primeira, segunda])
+    await banco.from('materiais').delete().eq('id', material)
+  }
+})
 
 test('uma estudante envia, edita e exclui um PDF privado sem duplicar o arquivo', async ({ page }, dados) => {
   test.skip(dados.project.name !== 'com-dados', 'O cadastro de materiais usa a prova fictícia.')
