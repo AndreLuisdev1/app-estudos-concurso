@@ -26,7 +26,7 @@ const consulta = computed(() => {
   if (modo.value === 'prova_real') {
     return estado.value?.onboarding.provas_anteriores && estado.value.dia.restantes_novas ? prova.value : null
   }
-  return etapa.value === 'disponiveis' ? prova.value : null
+  return etapa.value === 'disponiveis' || etapa.value === 'precarga' ? prova.value : null
 })
 const { data: fila, status, error, refresh } = useAsyncData(
   computed(() => `fila:${perfil.value?.id}:${consulta.value}:${modo.value}`),
@@ -90,17 +90,17 @@ const { data: fila, status, error, refresh } = useAsyncData(
       <EstadoVazio v-else-if="estado.dia.restantes_novas === 0 && modo !== 'treino'" :titulo="`Você fez as ${estado.dia.limite_novas} questões novas de hoje.`" frase="Faça o Treino ou volte amanhã.">
         <Button v-if="estado.dia.treino_pendentes > 0" variant="outline" class="min-h-11" @click="modo = 'treino'">Abrir Treino</Button>
       </EstadoVazio>
-      <EstadoVazio
-        v-else-if="modo === 'novas' && etapa === 'precarga'"
-        titulo="Estamos preparando suas questões"
-        :frase="`Pré-carga em andamento: ${estado.onboarding.estoque_gerado} de ${estado.onboarding.estoque_gerado + estado.onboarding.deficit_estoque} prontas.`"
-      />
       <EstadoVazio v-else-if="status === 'pending'" titulo="Carregando questões…" />
       <EstadoVazio v-else-if="error" titulo="Não foi possível carregar as questões.">
         <Button variant="outline" class="min-h-11" @click="refresh()">Tentar novamente</Button>
       </EstadoVazio>
       <EstadoVazio v-else-if="fila?.id" titulo="Você tem questões disponíveis.">
         <Button as-child class="min-h-11"><NuxtLink :to="`/questoes/${fila.id}`">Abrir questão</NuxtLink></Button>
+      </EstadoVazio>
+      <EstadoVazio v-else-if="modo === 'novas' && etapa === 'precarga'" titulo="Ainda não há questões aprovadas.">
+        <Button v-if="perfil?.papel === 'admin'" as-child variant="outline" class="min-h-11">
+          <NuxtLink to="/admin#importacao">Importar lotes ou revisar pendências</NuxtLink>
+        </Button>
       </EstadoVazio>
       <EstadoVazio v-else-if="modo === 'novas'" titulo="Você respondeu todas as questões disponíveis." frase="Novas estão a caminho." />
       <EstadoVazio v-else titulo="Nenhuma questão disponível neste modo." />

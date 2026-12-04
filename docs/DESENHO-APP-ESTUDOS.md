@@ -38,9 +38,9 @@
 | `.agents/skills/` | Skills do projeto (`migracao-banco`, `tela-com-estado-vazio`, `provedor-ia`, `prompt-e-esquema`, `encerrar-etapa` com conferidor de repositório público) e as 2 skills oficiais do Supabase copiadas (MIT) |
 | `.codex/` | `config.toml` (MCPs gratuitos, sem segredo), `rules/estudos.rules` (comandos que pedem aprovação) e `agents/documentador.toml` |
 | `docs/AMBIENTE-DEV.md`, `docs/skills-de-terceiros.md` | Guia do ambiente (Codex, MCPs, plugins, mapa Claude→Codex) e origem e licença das skills de terceiros |
-| `supabase/migrations/*.sql` | 13 migrações (base do banco, ativação, cotas e importação/revisão). Sem dados de prova |
+| `supabase/migrations/*.sql` | 15 migrações (base do banco, ativação, cotas, importação e revisão, estoque, estilo e espaço no Admin). Sem dados de prova |
 | `supabase/seed-dev.sql` | Prova **de exemplo** para desenvolvimento local, sem dados pessoais. **Nunca em produção** |
-| `supabase/tests/*.sql` + `fixtures_base.psql` + `fixtures.psql` | 14 arquivos pgTAP, **257 asserções** (inclui importação, revisão e reposição) |
+| `supabase/tests/*.sql` + `fixtures_base.psql` + `fixtures.psql` | 16 arquivos pgTAP, **275 asserções** (inclui importação, revisão, reposição, estoque, estilo e espaço no Admin) |
 | `testes-locais/` | Stub do Supabase, `aplicar.sh` (banco vazio; `SEED=dev` aplica o seed), `testar.sh`, `cron-vazio.sql`, `cron-com-material.sql`, `edital-exemplo.sql`, `volume.sql` (precisa de `SEED=dev`), `saida/` (resultados, esquema gerado) |
 | `prompts/*.md` | Prompts iniciais: gerador, respondedor, auditor, estruturação de provas, OCR |
 | `esquemas/*.schema.json` | JSON Schema (2020-12) de cada saída de modelo |
@@ -414,6 +414,7 @@ Detalhes:
   - **Gamificação:** `estado_do_dia()` (tela inicial e lembrete), `progresso_efetivo()`, `definir_meta_diaria(meta)`,
     `restantes_novas(prova)`, `nivel_do_xp(xp, base)`; `registrar_resposta` devolve XP, nível, sequência e conquistas novas
   - **Onboarding e prova:** `prova_atual()`, `estado_onboarding(prova?)`, `importar_edital(prova, json)`, `ativar_prova(prova)` (admin)
+  - **Administração:** `estoque_admin(prova)` conta aprovadas e pendentes por assunto. `estilo_admin(prova)` compara as questões aprovadas por origem e lista as bancas de referência. `espaco_admin()` mede o banco e os arquivos dos buckets `materiais` e `ocr-temp`. As três funções são reservadas ao admin e usam as permissões de quem chamou (`SECURITY INVOKER`)
   - `desempenho_por_assunto(prova, nivel, desde)`
   - `evolucao_desempenho(prova, 'dia'|'semana', assunto)`
   - `assuntos_mais_fracos(prova, min_respostas, limite)`
@@ -606,7 +607,7 @@ O lote usa o esquema `esquemas/lote-questoes.schema.json` e localiza o PDF pelo 
   - `/questoes` (fila de estudo e **card do dia**), `/questoes/[id]` (resposta e referências)
   - `/graficos`
   - `/conquistas` (XP, nível, sequência, conquistas; aberta pelo card do dia)
-  - `/admin` (importação de lotes, revisão de geradas e oficiais, fila, provedores, uso e estilo) e **`/admin/onboarding`** (§11.4)
+  - `/admin` (importação de lotes, fila, provedores, uso e estilo), `/admin/revisao/[id]` (revisão de geradas e oficiais) e **`/admin/onboarding`** (§11.4)
 - **Navegação:** barra inferior com 3 abas (Materiais · Questões · Gráficos), mais o ícone de admin só para quem é admin.
 - **Card do dia (topo de Questões)**, vindo de `estado_do_dia()`:
   - anel com `respondidas_hoje / meta`;
@@ -868,7 +869,7 @@ André (P1) e dos materiais. Entregar o app à Julia = E15 concluída **e** E16 
 ---
 
 ## 16. Estratégia de testes e qualidade
-- **Banco:** pgTAP (`supabase/tests`), **257 asserções** em 2 fusos de sessão.
+- **Banco:** pgTAP (`supabase/tests`), **275 asserções** em 2 fusos de sessão.
   - `00_banco_vazio`: nada de prova/edital/material nas migrações; o cron (2 ciclos dos 4 jobs, como `postgres` sem JWT) não abre
     lote nem chama Edge Function; todas as RPCs de tela respondem com o banco vazio.
   - `09_gamificacao`: XP, meta, nível, teto de novas (`DL001`), Treino, modo efetivo, idempotência, sequência por data da resposta,
@@ -906,6 +907,13 @@ André (P1) e dos materiais. Entregar o app à Julia = E15 concluída **e** E16 
 #### Pendências
 
 - Comparar os modelos reais, revisar as sugestões e decidir se a reserva deve ser ativada.
+
+### 16.4 Verificação local da E11
+
+- `npm run db:test` passou com 275 asserções em cada fuso (`UTC` e `Pacific/Kiritimati`). O teste `14_admin_estoque.sql` confere as contagens de aprovadas e pendentes por assunto, o isolamento entre provas e a recusa da consulta para quem está fora do perfil admin.
+- `15_admin_estilo.sql` confere as medidas de estilo das questões oficiais e geradas aprovadas e a medição de espaço do banco e dos arquivos. Desmarcar o caderno retira suas questões dos exemplos de estilo e preserva a participação delas nas estatísticas de oficiais aprovadas.
+- O Playwright passou em 13 cenários, com 5 pulados por se aplicarem ao outro projeto. A suíte conferiu o encaminhamento para o onboarding no banco vazio e, com dados fictícios, a reimportação, a aprovação de questões geradas e oficiais e o efeito de desmarcar o caderno de referência. A estudante é redirecionada se tentar abrir as rotas administrativas.
+- Lint, typecheck, Vitest (50 testes) e a geração do site estático passaram.
 
 ---
 

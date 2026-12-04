@@ -137,6 +137,8 @@ test('a estudante navega por todas as rotas permitidas e encerra a sessão', asy
   await expect(page).toHaveURL(/\/questoes$/)
   await page.goto('/admin/onboarding')
   await expect(page).toHaveURL(/\/questoes$/)
+  await page.goto(`/admin/revisao/${rotaId}`)
+  await expect(page).toHaveURL(/\/questoes$/)
   if (provas) {
     await page.getByRole('button', { name: 'Treino' }).click()
     await expect(page.getByText('Nada para revisar.')).toBeVisible()
@@ -181,13 +183,94 @@ test('o admin vê o onboarding e acessa a administração quando há prova', asy
     await expect(page.getByRole('heading', { name: 'Criar a prova' })).toBeVisible()
   }
   else {
-    await expect(page.getByText('Nenhum lote ainda.')).toBeVisible()
+    await expect(page.getByText('Nenhum lote importado.')).toBeVisible()
     await verificarTela(page)
     await page.getByRole('link', { name: 'Configurar prova' }).click()
     await expect(page.getByRole('heading', { name: 'Enviar materiais' })).toBeVisible()
   }
   await verificarTela(page)
   expect(erros).toEqual([])
+})
+
+test('o admin importa, corrige e aprova uma gerada e revisa o caderno oficial', async ({ page }, dados) => {
+  test.skip(dados.project.name !== 'com-dados', 'A revisão usa o edital fictício.')
+  test.setTimeout(120_000)
+  const supabase = createClient(process.env.ESTUDOS_E2E_API!, process.env.ESTUDOS_E2E_CHAVE_ADMIN!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+  const { data: prova } = await supabase.from('provas').select('id').eq('nome', 'Prova de exemplo').single()
+  expect(prova).not.toBeNull()
+  const caderno = randomUUID()
+  const lote = randomUUID()
+  const marca = randomUUID().slice(0, 8)
+  const contaRevisao = { email: `revisao-${marca}@exemplo.test`, papel: 'admin' } as const
+  const idRevisor = await criarConta(supabase, contaRevisao)
+  const sha = lote.replaceAll('-', '').repeat(2)
+  const citacao = 'O texto fictício confirma que o material de referência está na primeira página.'
+  const alternativas = ['A', 'B', 'C', 'D', 'E'].map(letra => ({ letra, texto: `Opção ${letra}` }))
+
+  try {
+    const material = await supabase.from('materiais').insert({ id: caderno, prova_id: prova!.id, criado_por: idRevisor,
+      tipo: 'prova_anterior', status: 'pronto', titulo: `Caderno de revisão ${marca}`, banca: 'Banca fictícia', sha256: sha, total_paginas: 1, gabarito_oficial: { 1: 'A' } })
+    expect(material.error).toBeNull()
+    expect((await supabase.from('paginas_material').insert({ material_id: caderno, pagina: 1, texto: citacao, origem: 'pdf_texto' })).error).toBeNull()
+    expect((await supabase.rpc('inserir_questoes_oficiais', { p_material: caderno,
+      p_questoes: [{ numero: 1, assunto_codigo: '1', enunciado: `Questão oficial fictícia ${marca}`, alternativas }] })).data).toBe(1)
+
+    const erros = acompanharErros(page)
+    await page.setViewportSize({ width: 360, height: 800 })
+    await entrar(page, contaRevisao)
+    await page.getByRole('link', { name: 'Administração' }).click()
+    await expect(page.getByText('Nenhum lote importado.')).toBeVisible()
+    await page.getByLabel('Arquivo JSON do lote').setInputFiles({ name: 'lote.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({
+      versao: 1, lote, questoes: [{ assunto: '1', enunciado: `Questão importada para revisão ${marca}`, alternativas, gabarito: 'A',
+        justificativa: 'A alternativa A é sustentada pelo trecho fictício do material.', citacoes: [{ material_sha256: sha, pagina: 1, citacao }] }],
+    })) })
+    await page.getByRole('button', { name: 'Importar lote' }).click()
+    await expect(page.getByText('Item 1 · Importada')).toBeVisible()
+    await page.getByRole('button', { name: 'Importar lote' }).click()
+    await expect(page.getByText('Item 1 · Já importada')).toBeVisible()
+    await verificarTela(page)
+    await page.screenshot({ path: dados.outputPath('admin-360.png') })
+
+    await page.getByRole('link', { name: `Questão importada para revisão ${marca}` }).click()
+    await expect(page.getByText(citacao, { exact: true }).first()).toBeVisible()
+    await page.getByLabel('Enunciado').fill(`Enunciado corrigido para aprovação ${marca}`)
+    await page.getByRole('button', { name: 'Salvar correções' }).click()
+    await expect(page.getByText('Correções salvas.')).toBeVisible()
+    await verificarTela(page)
+    await page.getByRole('button', { name: 'Aprovar questão' }).click()
+    await expect(page.getByText('Questão aprovada.')).toBeVisible()
+    const revisada = await supabase.from('questoes').select('enunciado,status').eq('lote_importacao', lote).single()
+    expect(revisada.data).toEqual({ enunciado: `Enunciado corrigido para aprovação ${marca}`, status: 'aprovada' })
+
+    await page.getByRole('link', { name: 'Voltar ao painel' }).click()
+    await page.getByRole('link', { name: `Questão oficial fictícia ${marca}` }).click()
+    await expect(page.getByText('Gabarito do caderno: A')).toBeVisible()
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await verificarTela(page)
+    await page.screenshot({ path: dados.outputPath('revisao-1280.png') })
+    await page.getByRole('button', { name: 'Aprovar questão' }).click()
+    await expect(page.getByText('Questão aprovada.')).toBeVisible()
+    const { data: assunto } = await supabase.from('assuntos').select('id').eq('prova_id', prova!.id).eq('codigo', '1').single()
+    const exemplos = () => supabase.rpc('exemplos_estilo', { p_prova: prova!.id, p_assunto: assunto!.id, p_n: 100 })
+    expect((await exemplos()).data).toEqual(expect.arrayContaining([expect.objectContaining({ enunciado: `Questão oficial fictícia ${marca}` })]))
+
+    await page.getByRole('link', { name: 'Voltar ao painel' }).click()
+    await expect(page.getByText('Banca fictícia (provisório)')).toBeVisible()
+    await expect(page.getByText('Comparação de estilo')).toBeVisible()
+    await page.getByLabel(`Usar Caderno de revisão ${marca} como referência`).uncheck()
+    await expect(page.getByText('Referência de estilo atualizada.')).toBeVisible()
+    await expect(page.getByText('Sem exemplos da banca — qualidade de estilo reduzida.')).toBeVisible()
+    expect((await exemplos()).data).not.toEqual(expect.arrayContaining([expect.objectContaining({ enunciado: `Questão oficial fictícia ${marca}` })]))
+    expect(erros).toEqual([])
+  }
+  finally {
+    await supabase.from('questoes').delete().eq('lote_importacao', lote)
+    await supabase.from('questoes').delete().eq('material_id', caderno)
+    await supabase.from('materiais').delete().eq('id', caderno)
+    await supabase.auth.admin.deleteUser(idRevisor)
+  }
 })
 
 test('o curador ativa a prova e avança para materiais depois de importar e editar o edital', async ({ page, browser }, dados) => {
