@@ -915,6 +915,12 @@ André (P1) e dos materiais. Entregar o app à Julia = E15 concluída **e** E16 
 - O Playwright passou em 13 cenários, com 5 pulados por se aplicarem ao outro projeto. A suíte conferiu o encaminhamento para o onboarding no banco vazio e, com dados fictícios, a reimportação, a aprovação de questões geradas e oficiais e o efeito de desmarcar o caderno de referência. A estudante é redirecionada se tentar abrir as rotas administrativas.
 - Lint, typecheck, Vitest (50 testes) e a geração do site estático passaram.
 
+### 16.5 Verificação local da E12
+
+- A fila usa `proximas_questoes` para os três modos e o filtro por assunto. O card usa `estado_do_dia` para exibir o progresso e `definir_meta_diaria` para salvar a meta.
+- O detalhe reutiliza o identificador da tentativa em reenvios para que `registrar_resposta` conte a resposta uma vez. A interface traduz `DL001` no detalhe e oferece o Treino quando há erros pendentes. `contestar_questao` retira a questão do estoque após confirmação. O link de referência leva ao material e indica a página ao abrir o PDF original. A etapa reutiliza as funções do banco e não tem migração.
+- Lint, typecheck, geração estática e os 52 testes Vitest passaram. A rechecagem do Playwright passou no cenário de estudo e na navegação dos projetos `vazio` e `com-dados`. O cenário confirma uma única resposta após clique duplo, referência aberta na página, 20 XP pelo cumprimento da meta, sequência, `DL001`, Treino e retirada por contestação. O CI fica para a PR.
+
 ---
 
 ## 17. Riscos e mitigação

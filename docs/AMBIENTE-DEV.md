@@ -148,6 +148,16 @@ O comando inicia um Supabase separado nas portas 15421 (API), 15422 (banco) e 15
 
 Rode `npm run test:e2e -- --project=vazio` para testar com as migrações e sem dados iniciais de estudo. Use `npm run test:e2e -- --project=com-dados` para aplicar também o `seed-dev.sql`, que cadastra uma prova fictícia.
 
+### Testar o estudo e a meta diária
+
+Entre como estudante com uma prova fictícia ativa e questões aprovadas. Em **Questões**, selecione **Novas**, **Treino** ou **Prova real**. Use **Assunto** para filtrar a lista. Em **Alterar meta**, escolha uma sugestão ou informe um valor de 1 a 100 e salve.
+
+Abra uma questão, escolha uma alternativa e clique em **Confirmar resposta**. Confira o gabarito, o XP e a sequência. Em **Referências**, o cartão mostra o trecho literal, o material e a página. **Abrir material** leva ao cadastro da fonte. Se houver um PDF original, o link para o PDF abre na página indicada.
+
+Se o envio falhar, use **Reenviar resposta**. O app mantém o identificador da tentativa para que o banco reconheça o reenvio e conte a resposta uma vez. Ao atingir o teto diário, use **Abrir Treino** se houver questões erradas pendentes. Para contestar uma questão, clique em **Contestar questão**, informe um motivo se quiser e confirme. A questão sai do estoque definitivamente.
+
+Rode `npm run test:e2e -- --project=com-dados -g "estudo registra"` para exercitar esse fluxo com dados fictícios em um banco de teste separado.
+
 ## Ferramentas de terceiros (instale na sua conta, fora do repositório)
 
 Mesma ideia do `enabledPlugins` do projeto da Rachel, mas no Codex a instalação é pessoal.

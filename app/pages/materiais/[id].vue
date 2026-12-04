@@ -6,6 +6,9 @@ import { estadosMaterial, tiposMaterial } from '~/lib/material'
 
 useHead({ title: 'Material · Estudos da Julia' })
 const rota = useRoute()
+const paginaCitacao = computed(() => typeof rota.query.pagina === 'string' && /^[1-9]\d{0,9}$/.test(rota.query.pagina) && Number(rota.query.pagina) <= 2147483647
+  ? Number(rota.query.pagina) : null)
+const { $supabase } = useNuxtApp()
 const { estado, carregar } = useEstadoApp()
 const { perfil } = useAcesso()
 const operacoes = useMateriais()
@@ -25,6 +28,17 @@ const { data: resultado, status, error, refresh } = useAsyncData(
     catch {
       return { material, pdf: null, erroPdf: true }
     }
+  },
+)
+const { data: pagina, status: estadoPagina, error: erroPagina } = useAsyncData(
+  computed(() => `material:pagina:${perfil.value?.id}:${resultado.value?.material?.id}:${paginaCitacao.value}`),
+  async () => {
+    const material = resultado.value?.material
+    if (!$supabase || !material || !paginaCitacao.value) return null
+    const { data, error } = await $supabase.from('paginas_material').select('texto')
+      .eq('material_id', material.id).eq('pagina', paginaCitacao.value).maybeSingle()
+    if (error) throw error
+    return data
   },
 )
 const enviandoReprocessamento = ref(false)
@@ -133,12 +147,19 @@ async function reprocessar() {
       <p v-else-if="extracao" role="status" class="text-sm text-muted-foreground">Preparando a extração…</p>
       <p v-if="erroAcao" role="alert" class="text-sm text-destructive">{{ erroAcao }}</p>
       <p v-if="mensagem" role="status" class="text-sm text-muted-foreground">{{ mensagem }}</p>
+      <section v-if="paginaCitacao" class="space-y-2 rounded-lg border p-3">
+        <h3 class="font-semibold">Página {{ paginaCitacao }}</h3>
+        <p v-if="estadoPagina === 'pending'" role="status">Carregando o texto da página…</p>
+        <p v-else-if="erroPagina" role="status">Não foi possível carregar o texto desta página.</p>
+        <p v-else-if="!pagina?.texto" class="text-muted-foreground">O texto desta página não está disponível.</p>
+        <p v-else class="wrap-anywhere whitespace-pre-wrap">{{ pagina.texto }}</p>
+      </section>
       <div class="flex flex-wrap gap-2">
         <Button v-if="podeExtrair" class="min-h-11" :disabled="!!extracao" @click="extrair">
           {{ extracao ? 'Extraindo…' : resultado.material.status === 'extraindo' || progresso ? 'Retomar extração' : 'Extrair páginas' }}
         </Button>
         <Button v-if="resultado.pdf" as-child :variant="podeExtrair ? 'outline' : 'default'" class="min-h-11">
-          <a :href="resultado.pdf" target="_blank" rel="noopener noreferrer">Abrir PDF original</a>
+          <a :href="paginaCitacao ? `${resultado.pdf}#page=${paginaCitacao}` : resultado.pdf" target="_blank" rel="noopener noreferrer">Abrir PDF original</a>
         </Button>
         <Button v-if="resultado.erroPdf" variant="outline" class="min-h-11" @click="refresh()">Tentar abrir o PDF novamente</Button>
         <Button v-if="resultado.material.status === 'erro' && resultado.material.storage_path" variant="outline" class="min-h-11" :disabled="enviandoReprocessamento" @click="reprocessar">

@@ -17,7 +17,11 @@ interface Dia {
   limite_novas: number
   restantes_novas: number
   sequencia: number
+  sequencia_status: 'garantida_hoje' | 'em_risco' | 'protegida' | 'perdida' | 'sem_sequencia'
+  protecoes: number
   xp_total: number
+  xp_nivel_atual: number
+  xp_proximo_nivel: number
   nivel: number
   treino_pendentes: number
   lembrete: 'comece_hoje' | 'meta_pendente' | 'faca_treino' | 'meta_cumprida'
