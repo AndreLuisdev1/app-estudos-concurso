@@ -31,7 +31,7 @@ npm run db:reset:vazio
 npm run db:test
 ```
 
-O teste roda 257 asserções pgTAP em dois fusos de sessão (`UTC` e `Pacific/Kiritimati`). O cron de reposição fica ocioso com o banco vazio ou com a reposição desligada. Com reposição habilitada e material fictício, o teste espera um lote de 20 tarefas e uma chamada a `gerar-questoes`.
+O teste roda 275 asserções pgTAP em dois fusos de sessão (`UTC` e `Pacific/Kiritimati`). O cron de reposição fica ocioso com o banco vazio ou com a reposição desligada. Com reposição habilitada e material fictício, o teste espera um lote de 20 tarefas e uma chamada a `gerar-questoes`.
 
 Sem Docker, rode `bash testes-locais/testar.sh` em uma instância dedicada de PostgreSQL 17 com as extensões pgvector e pgTAP e o comando `pg_prove`. Use um superusuário local com acesso pelo socket Unix (por padrão, `/var/run/postgresql`). No Windows, use o WSL com o PostgreSQL instalado nele.
 
@@ -102,7 +102,19 @@ Use `esquemas/lote-questoes.schema.json` e `exemplos/lote-questoes.exemplo.json`
 
 Cada lote tem um UUID e até 100 questões. Gere um UUID por lote com `New-Guid` no PowerShell. Ao reenviar, mantenha o UUID e a ordem dos itens. O servidor identifica cada posição já importada e informa o resultado por item. Para corrigir um item que falhou, ajuste seu conteúdo e preserve sua posição. Para corrigir uma pendência já importada, use a revisão.
 
-O pgTAP cobre as RPCs `importar_lote_questoes` e `revisar_questao_gerada` com perfis fictícios. Os testes Deno conferem o exemplo de importação, o prompt v2 e a função de reposição com `FakeAdapter`. O formulário de importação e a tela de revisão estão previstos na E11.
+O pgTAP cobre as RPCs `importar_lote_questoes` e `revisar_questao_gerada` com perfis fictícios. Os testes Deno conferem o exemplo de importação, o prompt v2 e a função de reposição com `FakeAdapter`.
+
+## Importar e revisar questões na Administração
+
+1. Entre no app local com uma conta de teste com perfil `admin` e abra `/admin`. Em **Prova**, escolha o cadastro que quer administrar. A prova atual é a seleção inicial.
+2. Com edital e material processado, escolha o arquivo em **Importação privada** e clique em **Importar lote**. O painel mostra o resultado de cada item. Os itens importados entram na fila **Em revisão**.
+3. Abra uma questão na fila. Em `/admin/revisao/[id]`, use **Conferir página** para ler o texto extraído da fonte e abrir o PDF original, quando disponível. Nas questões geradas, corrija os campos e as citações antes de aprovar. Nas oficiais, confira o número da questão, o gabarito do caderno e o PDF quando houver. **Salvar correções** mantém a questão na fila. Use **Aprovar questão** após conferir a versão final ou **Retirar questão** para excluí-la da fila.
+
+Em **Estoque por assunto**, confira as contagens de aprovadas e pendentes. **Desempenho da sua conta** mostra somente as respostas da conta logada na prova selecionada.
+
+Em **Reposição, estilo e provedores**, ligue ou desligue a reposição da prova, edite as notas de estilo e selecione os cadernos de referência. **Comparação de estilo** mostra as medidas das questões oficiais e geradas que já foram aprovadas, indica as bancas usadas como referência e avisa quando faltam exemplos. Desmarcar um caderno retira suas questões dos exemplos do gerador. A importação e a revisão podem ser feitas com a reposição desligada.
+
+Consulte a fila, os lotes e as últimas execuções no mesmo painel. Em **Provedores**, use **Ajustar prioridade e limites** para editar os modelos habilitáveis. Em **Espaço do projeto**, confira o tamanho do banco e dos arquivos do Storage nos espaços `materiais` e `ocr-temp`. O painel avisa a partir de 400 MB no banco ou 900 MB nesses arquivos.
 
 ## Comparar modelos de reposição e OCR
 

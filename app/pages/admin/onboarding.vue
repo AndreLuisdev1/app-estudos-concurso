@@ -29,11 +29,12 @@ const outrosPassos: Record<string, string> = {
   enviar_materiais: 'Enviar materiais',
   corrigir_materiais: 'Corrigir os materiais',
   aguardar_ingestao: 'Aguardar o processamento dos materiais',
-  aguardar_precarga: 'Aguardar a preparação das questões',
+  aguardar_precarga: 'Preparar o estoque inicial',
   pronto: 'A prova está pronta para estudo',
 }
 const passo = computed(() => estado.value?.onboarding.proximo_passo ?? 'criar_prova')
 const prova = computed(() => estado.value?.onboarding.prova_id)
+const prepararEstoque = computed(() => passo.value === 'aguardar_precarga' || passo.value === 'pronto')
 const painel = computed(() => selecao.value ?? (
   passo.value === 'criar_prova' ? 'prova' : passo.value === 'importar_edital' ? 'edital' : 'materiais'
 ))
@@ -152,8 +153,13 @@ async function avancar() {
       :titulo="outrosPassos[passo] ?? 'Configuração da prova'"
       :frase="passo === 'enviar_materiais' ? 'Se tiver provas anteriores, envie primeiro duas com seus gabaritos.' : undefined"
     >
-      <Button v-if="passo === 'enviar_materiais'" as-child variant="outline" class="min-h-11">
+      <Button v-if="['enviar_materiais', 'aguardar_ingestao', 'corrigir_materiais'].includes(passo)" as-child variant="outline" class="min-h-11">
         <NuxtLink to="/materiais">Abrir materiais</NuxtLink>
+      </Button>
+      <Button v-else-if="prepararEstoque" as-child variant="outline" class="min-h-11">
+        <NuxtLink :to="passo === 'aguardar_precarga' ? '/admin#importacao' : '/admin'">
+          {{ passo === 'aguardar_precarga' ? 'Importar lotes e revisar questões' : 'Conferir o estoque no painel' }}
+        </NuxtLink>
       </Button>
     </EstadoVazio>
   </section>
