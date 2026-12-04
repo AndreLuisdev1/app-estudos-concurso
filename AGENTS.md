@@ -8,6 +8,7 @@ Este arquivo é lido pelo Codex antes de cada tarefa. Mantenha-o curto: o detalh
 - `docs/DESENHO-APP-ESTUDOS.md` é o desenho técnico (produto, banco, pipeline, telas, plano E0–E16). `docs/DECISOES.md` tem as decisões do André.
 - Se este arquivo e o desenho divergirem, vale o desenho. Se o desenho estiver errado, pare e avise; não corrija em silêncio.
 - Um ponto "(a confirmar)" no desenho não é fato. Não o trate como regra.
+- Para localizar relações no código, consulte o grafo local do Graphify quando estiver disponível. Confira o resultado nos arquivos de origem. O [guia do ambiente](docs/AMBIENTE-DEV.md) mostra como atualizar e consultar o grafo.
 
 ## Regras que nunca mudam
 
@@ -30,6 +31,16 @@ Este arquivo é lido pelo Codex antes de cada tarefa. Mantenha-o curto: o detalh
 7. Trabalhe em branch (`feat/e3-onboarding`) e abra PR. A `main` é protegida: entra só por PR com o check `verificar` verde.
 
 Commits: Conventional Commits em português, no imperativo (`feat(banco): ...`, `fix(front): ...`). Toda dependência nova é justificada no commit.
+
+## Ponytail
+
+Use a menor mudança que entregue o pedido inteiro. Antes de editar, confira os chamadores, testes, dados e configurações que a mudança afeta. Em correções, resolva a causa no código compartilhado quando ela estiver lá.
+
+1. Reaproveite o que o projeto já usa. Se faltar, tente a biblioteca padrão ou um recurso da plataforma, depois uma dependência já instalada.
+2. Escreva só o código necessário agora. Preserve legibilidade, validação, tratamento de erros, segurança e acessibilidade.
+3. Verifique a lógica nova e os fluxos afetados. No fechamento, registre as verificações pendentes e os riscos conhecidos.
+
+Adaptado das [instruções do Ponytail](https://github.com/DietrichGebert/ponytail/blob/main/AGENTS.md).
 
 ## Comandos (os scripts nascem na etapa E0 e seguem os nomes do projeto da Rachel)
 

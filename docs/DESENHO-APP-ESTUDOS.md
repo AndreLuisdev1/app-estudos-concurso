@@ -807,19 +807,19 @@ cadastrada, o GitHub bloqueia o excedente em vez de cobrar**. **Não cadastrar c
 ### 15.1 Ambiente de desenvolvimento (Codex no VS Code)
 
 O André desenvolve com o **Codex na extensão do VS Code** (modelo GPT-6.2 Sol, escolhido por ele). O padrão repete o que ele já usa
-com sucesso no projeto da Rachel com o Claude Code (regras curtas na raiz, skills do projeto, um agente de documentação, plugins
-Superpowers e Ponytail, `main` protegida e PR por etapa, CI com `verificar`), traduzido para o Codex. Detalhes, passos de instalação e o mapa
+com sucesso no projeto da Rachel com o Claude Code (regras curtas na raiz, skills do projeto, um agente de documentação, Superpowers,
+Ponytail, `main` protegida e PR por etapa, CI com `verificar`), traduzido para o Codex. Detalhes, passos de instalação e o mapa
 Claude→Codex estão em `docs/AMBIENTE-DEV.md`; a origem e a licença de cada skill de terceiros, em `docs/skills-de-terceiros.md`.
 
 | Peça | Arquivo | Regra |
 |---|---|---|
-| Instruções do projeto | `AGENTS.md` (raiz; o Codex lê até 32 KiB) | Curto. O detalhe fica neste desenho. Em divergência, vale o desenho |
+| Instruções do projeto | `AGENTS.md` (raiz; o Codex lê até 32 KiB) | Curto. Inclui as regras do Ponytail em pt-BR para todo o repositório. Em divergência, vale o desenho |
 | Skills do projeto | `.agents/skills/*/SKILL.md` | Uma por tarefa recorrente: migração com RLS e pgTAP, tela com estado vazio, provedor de IA, prompt e esquema, encerramento de etapa (só sob pedido) |
 | Skills de terceiros | `.agents/skills/supabase`, `supabase-postgres-best-practices` | Cópia sem alteração, MIT, com `LICENSE`. Atualizar de propósito |
 | MCPs | `.codex/config.toml` | Só gratuitos, versão fixada, **nenhum segredo**: Supabase local, Context7 (chave opcional por variável de ambiente), Playwright (perfil só em memória), shadcn-vue |
 | Regras de comando | `.codex/rules/estudos.rules` | `supabase db push/link/secrets/functions deploy`, `git push`, `gh`, `wrangler deploy`: pedem aprovação. `git push --force`, `db reset --linked` e `npm publish`: proibidos |
 | Agente de documentação | `.codex/agents/documentador.toml` | Adaptado do `documentador` da Rachel; não altera código |
-| Plugins pessoais | Fora do repositório | Superpowers, Ponytail, Impeccable (opcional), `security-best-practices`. Instalação em `docs/AMBIENTE-DEV.md` |
+| Plugins pessoais | Fora do repositório | Superpowers, Ponytail (opcional), Impeccable (opcional), `security-best-practices`. Instalação em `docs/AMBIENTE-DEV.md` |
 
 Pontos de projeto:
 - **Pasta confiável.** O Codex só carrega `.codex/` (config, regras, agentes, hooks) de projeto marcado como confiável.
@@ -896,6 +896,16 @@ André (P1) e dos materiais. Entregar o app à Julia = E15 concluída **e** E16 
 - `npm run db:test` cobre importação por item, reenvio, isolamento por prova, citações, publicação pelo admin e o cron com reposição desligada ou habilitada.
 - O Deno verifica o exemplo de lote, o prompt v2, a chamada com exemplos aprovados, o 429 e a retomada da sugestão salva.
 - Pendências: check `verificar` no PR da E9 e avaliação da reposição com modelos reais na E10.
+
+### 16.3 Verificação da E10
+
+- O comparador em `scripts/avaliar-modelos` roda os mesmos casos nos dois modelos e gera JSON com sugestões, citações, tokens e latência. O modo fictício usa `FakeAdapter` e relógio fixo. No OCR, o comparador mede a proporção de caracteres corretos por página.
+- O pgTAP `13_importacao_questoes.sql` confere o envio para revisão com todos os modelos desligados.
+- Use o [guia do ambiente](AMBIENTE-DEV.md) para gerar o relatório fictício ou rodar a avaliação manual.
+
+#### Pendências
+
+- Comparar os modelos reais, revisar as sugestões e decidir se a reserva deve ser ativada.
 
 ---
 
