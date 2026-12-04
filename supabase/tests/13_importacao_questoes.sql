@@ -1,6 +1,6 @@
 begin;
 \ir fixtures.psql
-select plan(18);
+select plan(19);
 
 update public.materiais set sha256 = repeat('a', 64);
 insert into public.provas (id, nome) values ('00000000-0000-4000-8000-000000000002', 'Outra prova de teste');
@@ -23,6 +23,8 @@ create function pg_temp.importar(p_lote jsonb) returns jsonb language sql as $$
 $$;
 grant execute on function pg_temp.lote(text,text,text), pg_temp.importar(jsonb) to authenticated, anon;
 
+update public.provedores_modelo set ativo = false;
+select is((select count(*) from public.provedores_modelo where ativo), 0::bigint, 'todos os provedores desligados durante a importação');
 select is(public.abrir_lote_se_necessario('00000000-0000-4000-8000-000000000001'), null, 'reposição começa desligada');
 select pg_temp.como(null);
 select throws_ok($$select pg_temp.importar('{}')$$, '42501', null, 'anônimo não importa');
