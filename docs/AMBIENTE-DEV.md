@@ -104,6 +104,30 @@ Cada lote tem um UUID e até 100 questões. Gere um UUID por lote com `New-Guid`
 
 O pgTAP cobre as RPCs `importar_lote_questoes` e `revisar_questao_gerada` com perfis fictícios. Os testes Deno conferem o exemplo de importação, o prompt v2 e a função de reposição com `FakeAdapter`. O formulário de importação e a tela de revisão estão previstos na E11.
 
+## Comparar modelos de reposição e OCR
+
+Rode o comparador a partir da raiz do repositório. O `FakeAdapter` devolve respostas fictícias sem chamar os provedores de IA. O relatório é igual a cada execução porque os tokens são simulados e a latência fica em zero.
+
+```powershell
+npm exec --yes --package=deno@2.9.6 -- deno run --frozen --config supabase/functions/deno.json scripts/avaliar-modelos/index.ts --fake
+```
+
+Na avaliação manual, salve a configuração e o relatório fora do repositório se eles incluírem material privado. O arquivo de configuração aceita `gerador`, `ocr` ou ambos. Cada bloco tem `principal` e `reserva`, com os campos `provedor` e `modelo`. Em `gerador`, omita `casos` para usar os dois assuntos fictícios. Para usar seus próprios casos, siga os campos de [CasoGerador](../scripts/avaliar-modelos/avaliar.ts), com os mesmos trechos e exemplos aprovados para os dois modelos. No OCR, configure Gemini como principal e Z.ai como reserva. Informe 20 itens em `paginas`, cada um com `id`, `imagem_jpeg` e a `referencia` transcrita à mão. Os caminhos das imagens são relativos à pasta de execução.
+
+Use os identificadores dos modelos gratuitos disponíveis na sua conta. Exporte apenas as chaves dos provedores escolhidos, conforme `.env.example`, e permita na rede do Deno somente os hosts usados na comparação. O exemplo permite Gemini e Z.ai.
+
+```powershell
+npm exec --yes --package=deno@2.9.6 -- deno run --frozen --config supabase/functions/deno.json --allow-read '--allow-env=GEMINI_API_KEY,ZAI_API_KEY' '--allow-net=generativelanguage.googleapis.com,api.z.ai' scripts/avaliar-modelos/index.ts --config caminho/avaliacao.json | Set-Content -Encoding UTF8 caminho/relatorio.json
+```
+
+No gerador, confira a sugestão e a fonte e preencha `revisao` por caso. Use `aproveitavel` (booleano), `tempo_segundos` e `problemas` (lista com `gabarito`, `ambiguidade`, `fonte_insuficiente` ou `repeticao`). Registre recusas e itens inválidos como não aproveitáveis. Compare também `tokens_entrada`, `tokens_saida` e `latencia_ms` por caso. No OCR, compare as taxas médias quando ambos concluírem as 20 páginas e confira a acentuação nas transcrições. A decisão de ativar uma reserva é manual.
+
+```powershell
+npm exec --yes --package=deno@2.9.6 -- deno run --frozen --config supabase/functions/deno.json --allow-read scripts/avaliar-modelos/index.ts --resumir caminho/relatorio.json
+```
+
+O gerador aceita também `groq`, `openrouter` e `nvidia`. Para NVIDIA, escolha um modelo com saída JSON Schema, use `NVIDIA_API_KEY` e permita `integrate.api.nvidia.com`. O adaptador fica no script de avaliação. [Catálogo de APIs da NVIDIA](https://docs.api.nvidia.com/nim/reference/llm-apis)
+
 ## Testar as telas
 
 Ligue o Docker Desktop. Rode `npx playwright install chromium` uma vez para instalar o navegador usado pelos testes. Depois rode `npm run test:e2e`.
@@ -119,11 +143,27 @@ Mesma ideia do `enabledPlugins` do projeto da Rachel, mas no Codex a instalaçã
 | Ferramenta | Como instalar | Para que | Licença |
 |---|---|---|---|
 | Superpowers | No Codex, `/plugins`, buscar "superpowers", Instalar (marketplace oficial). Abra um chat novo depois | Brainstorm, plano, TDD, revisão e fim de branch. É o fluxo que você usou com a Rachel | MIT |
-| Ponytail | `codex plugin marketplace add DietrichGebert/ponytail` e `codex plugin add ponytail@ponytail`; depois `/hooks` e confie nos hooks | Código mínimo e `ponytail-review` | MIT |
+| Ponytail (plugin pessoal opcional) | `codex plugin marketplace add DietrichGebert/ponytail` e `codex plugin add ponytail@ponytail`. Revise os hooks em `/hooks` e confie neles se quiser ativá-los no seu Codex | Comandos do plugin, como `ponytail-review` | MIT |
 | Impeccable | `npx impeccable install`, escolher Codex; `/hooks` e aprovar o hook. Chamar com `$impeccable` | Crítica e auditoria de UI (use nas etapas E2, E11, E12) | Apache-2.0 |
 | `security-best-practices` | `$skill-installer security-best-practices` | Revisão de segurança (tem referência para front Vue) | Apache-2.0 |
 
 Superpowers precisa de `multi_agent` ligado para o modo "subagent-driven" (já é o padrão atual do Codex). Não instale o plugin Supabase do marketplace: ele traz um MCP remoto que pede OAuth da sua conta Supabase, e as skills dele já estão copiadas aqui (`docs/skills-de-terceiros.md`).
+
+O [AGENTS.md da raiz](../AGENTS.md) aplica as regras do Ponytail em todo o projeto. A seção adapta as instruções oficiais para pt-BR e entra no contexto do Codex junto com as demais regras do repositório. O plugin pessoal e os hooks são opcionais. [Ponytail](https://github.com/DietrichGebert/ponytail)
+
+## Consultar o grafo do código
+
+Com o `uv` disponível, rode os comandos da raiz do projeto no PowerShell. A extração inclui SQL e roda localmente, sem conta ou chave. Após mudar o código, repita `extract` e `cluster-only` para atualizar o grafo e o relatório. [Instalação do uv](https://docs.astral.sh/uv/getting-started/installation/)
+
+```powershell
+$env:GRAPHIFY_BACKEND = 'none'
+$env:GRAPHIFY_QUERY_LOG_DISABLE = '1'
+uvx --from 'graphifyy[sql]==0.9.126' graphify extract . --code-only
+uvx --from 'graphifyy[sql]==0.9.126' graphify cluster-only .
+uvx --from 'graphifyy[sql]==0.9.126' graphify query 'FakeAdapter'
+```
+
+Abra `graphify-out/graph.html` para navegar pelo código ou leia `graphify-out/GRAPH_REPORT.md` para ver o resumo. O Git ignora essa pasta. No Windows, se a instalação local em `graphify-out/.tools/runtime` já existir, você também pode chamar `./graphify-out/.tools/runtime/Scripts/graphify.exe` no lugar de `uvx --from 'graphifyy[sql]==0.9.126' graphify`.
 
 ## Como trabalhar, etapa por etapa
 
@@ -167,7 +207,7 @@ Para abrir o projeto **da Rachel** no Codex sem alterá-lo, o `~/.codex/config.t
 
 ## Não verificado
 
-Não rodei o Codex logado com o GPT-6.2 Sol, então não vi uma skill ser escolhida, o agente `documentador` ser chamado nem os MCPs conectarem. Não executei as instalações de plugin (Superpowers, Ponytail, Impeccable, `$skill-installer`); os comandos vêm dos README e da documentação. Conferi só que: o `config.toml` e as regras são lidos sem erro pela CLI do Codex 0.173.0 (`codex mcp list` e `codex execpolicy check`), os TOML e os cabeçalhos das skills são válidos e o conferidor de repositório público acha segredo, PDF e `.env` plantados num repositório de teste.
+Na configuração inicial, ficaram sem verificação a seleção de skills e as conexões dos MCPs no Codex logado. A CLI do Codex 0.173.0 leu o `config.toml` e as regras com `codex mcp list` e `codex execpolicy check`. A validação dos TOML e dos cabeçalhos das skills passou, e o conferidor de repositório público detectou segredo, PDF e `.env` plantados num repositório de teste. As instalações dos plugins pessoais seguem as instruções dos respectivos projetos.
 
 ## Fontes (lidas em 02/12/2026)
 
