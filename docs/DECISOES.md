@@ -16,7 +16,7 @@ Decisões do André em 02 e 03/12/2026. A D17 atualiza a escolha de modelos da D
 | D10 | Provas reais | ★ Aparecem para a Julia (modo "prova real") |
 | D11 | Lote | O André prepara a base inicial no ChatGPT e importa os lotes no admin. A reposição opcional usa pg_cron e Edge Function (§9) |
 | D12 | Contestação | **Sai do estoque definitivamente, sem fila de revisão** |
-| D13 | Offline | ★ Leve (pacote de 30 + sincronização) |
+| D13 | Offline | Pacote com até 30 questões novas, limitado ao saldo do dia. Cache de arquivos públicos com Workbox e dados de estudo por conta no IndexedDB. Respostas e contestações são sincronizadas ao voltar a conexão |
 | D14 | Backup | ★ Dump semanal — **P5: repositório privado separado, cifrado com `age`** (Releases); nunca o repo público. Não cadastrar cartão no GitHub (custo zero) |
 | D15 | Escopo | ★ Fora da v1: SRS, simulado, notificações; dentro: "refazer as que errei" |
 | D16 | Repositório | **Público** (portfólio). Sem segredos, PDFs, materiais ou dados da Julia |

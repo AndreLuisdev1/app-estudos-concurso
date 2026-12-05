@@ -6,6 +6,11 @@ import { lembretesEstudo, progressoEstudo } from '~/lib/progresso-estudo'
 
 useHead({ title: 'Questões · Estudos da Julia' })
 const { estado, carregar } = useEstadoApp()
+const { online, dados, baixando, aviso, baixar } = useEstudoOffline()
+const router = useRouter()
+async function abrirPacote() {
+  if (await baixar()) await router.push('/estudo-offline')
+}
 const { perfil } = useAcesso()
 const { $supabase } = useNuxtApp()
 const rota = useRoute()
@@ -108,6 +113,15 @@ const { data: fila, status, error, refresh } = useAsyncData(
     </template>
 
     <template v-if="estado">
+      <div v-if="estado.onboarding.tem_prova" class="flex flex-wrap gap-2">
+        <Button v-if="online && estado.dia.restantes_novas" variant="outline" class="min-h-11" :disabled="baixando" @click="abrirPacote">
+          {{ baixando ? 'Baixando pacote…' : 'Baixar questões para estudar offline' }}
+        </Button>
+        <Button as-child variant="outline" class="min-h-11">
+          <NuxtLink to="/estudo-offline">Estudo offline{{ dados?.questoes.length ? ` (${dados.questoes.length})` : '' }}</NuxtLink>
+        </Button>
+        <p v-if="aviso" role="status" class="w-full text-sm text-muted-foreground">{{ aviso }}</p>
+      </div>
       <div role="group" aria-label="Modo de estudo" class="grid grid-cols-3 gap-2">
         <Button
           v-for="item in modos" :key="item.id" class="min-h-11"

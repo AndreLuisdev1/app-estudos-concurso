@@ -14,9 +14,9 @@ export default defineConfig({
     { name: 'com-dados', use: { viewport: { width: 1280, height: 800 } } },
   ],
   webServer: {
-    command: 'npm run dev -- --host 127.0.0.1 --port 4173',
+    command: 'npm run build && node scripts/servir-telas.mjs',
     url: endereco,
-    timeout: 120_000,
+    timeout: 300_000,
     env: {
       NUXT_PUBLIC_SUPABASE_URL: process.env.ESTUDOS_E2E_API ?? '',
       NUXT_PUBLIC_SUPABASE_KEY: process.env.ESTUDOS_E2E_CHAVE_PUBLICA ?? '',
