@@ -158,6 +158,16 @@ Se o envio falhar, use **Reenviar resposta**. O app mantém o identificador da t
 
 Rode `npm run test:e2e -- --project=com-dados -g "estudo registra"` para exercitar esse fluxo com dados fictícios em um banco de teste separado.
 
+### Conferir os gráficos e as conquistas
+
+Entre como estudante em uma prova fictícia e responda algumas questões. Abra **Gráficos** para conferir o total de respostas, os acertos, o estoque e o progresso do dia. Em **Acerto por assunto**, toque na barra ou no nome de um assunto que tenha subassuntos para abrir o segundo nível. A coluna **Suavizada** reduz o peso de amostras pequenas.
+
+Em **Evolução dos acertos**, escolha dia ou semana e filtre pelo assunto. Abra **Ver valores por período** para consultar a tabela. **Assuntos mais fracos** mostra até cinco assuntos-folha com pelo menos cinco respostas cada.
+
+Em **Questões**, clique em **Ver conquistas**. Cada cartão mostra a regra e o estado. As conquistas obtidas exibem a data no fuso do estudo.
+
+Rode `npm run test:e2e -- --project=com-dados -g "gráficos exibem"` para semear respostas fictícias, comparar a tela com os valores retornados pelo banco e conferir as conquistas obtidas e bloqueadas.
+
 ## Ferramentas de terceiros (instale na sua conta, fora do repositório)
 
 Mesma ideia do `enabledPlugins` do projeto da Rachel, mas no Codex a instalação é pessoal.

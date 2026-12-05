@@ -626,7 +626,7 @@ O lote usa o esquema `esquemas/lote-questoes.schema.json` e localiza o PDF pelo 
   - botão **"Contestar questão"** (confirma, aceita motivo opcional, remove do estoque).
 - **Ao atingir o teto de 20 novas:** a tela mostra "Você fez as 20 questões novas de hoje. Faça o Treino ou volte amanhã." e
   oferece o Treino se houver erradas.
-- **Gráficos:** Chart.js ou ECharts (escolher um, leve), §12.
+- **Gráficos:** Chart.js 4.6.2 (MIT). A tela importa apenas os módulos de barras e linhas, além dos eixos e das dicas ao passar sobre os valores. Ver §12.
 - **Offline (D13):**
   - `@vite-pwa/nuxt` com Workbox: precache do app shell, `NetworkFirst` para RPCs.
   - Pacote: `proximas_questoes(n = min(30, restantes_novas))` salvo em IndexedDB, incluindo gabarito e justificativa. É uma decisão
@@ -698,6 +698,8 @@ O estoque inicial pode ser preparado e liberado com a reposição desligada. A a
 | Cobertura (opcional) | `estoque_por_assunto` + respostas | % das folhas do edital já praticadas |
 
 O modo "prova real" e as questões oficiais contam junto. O filtro por origem entra na v2, se a Julia quiser.
+
+As barras e a linha têm tabelas acessíveis. A tabela de assuntos também abre o segundo nível por botão, e a tabela de evolução fica em **Ver valores por período**. A lista de assuntos mais fracos preserva a ordem do banco pelo limite superior de Wilson, uma estimativa que leva em conta o número de respostas.
 
 ---
 
@@ -920,6 +922,16 @@ André (P1) e dos materiais. Entregar o app à Julia = E15 concluída **e** E16 
 - A fila usa `proximas_questoes` para os três modos e o filtro por assunto. O card usa `estado_do_dia` para exibir o progresso e `definir_meta_diaria` para salvar a meta.
 - O detalhe reutiliza o identificador da tentativa em reenvios para que `registrar_resposta` conte a resposta uma vez. A interface traduz `DL001` no detalhe e oferece o Treino quando há erros pendentes. `contestar_questao` retira a questão do estoque após confirmação. O link de referência leva ao material e indica a página ao abrir o PDF original. A etapa reutiliza as funções do banco e não tem migração.
 - Lint, typecheck, geração estática e os 52 testes Vitest passaram. A rechecagem do Playwright passou no cenário de estudo e na navegação dos projetos `vazio` e `com-dados`. O cenário confirma uma única resposta após clique duplo, referência aberta na página, 20 XP pelo cumprimento da meta, sequência, `DL001`, Treino e retirada por contestação. O CI fica para a PR.
+
+### 16.6 Verificação local da E13
+
+- `/graficos` usa as consultas do §12 e os indicadores de `estado_do_dia`. `/conquistas` cruza o catálogo com as conquistas da conta e formata a data de obtenção no fuso do estudo. A etapa reutiliza o banco atual, sem migração.
+- `npm test` passou com 54 testes. Os testes novos conferem as taxas de acerto, as datas dos períodos e o fuso das conquistas. `npm audit --audit-level=high` passou e registrou avisos moderados em dependências do Nuxt.
+- Lint, typecheck, geração estática e a suíte Playwright passaram localmente. O Playwright rodou 15 cenários e pulou 7 que se aplicam ao outro projeto. O cenário de gráficos compara os números com as RPCs e verifica os estados do catálogo com axe em celular e desktop.
+
+#### Pendências
+
+- Confirmar o CI da E13 na PR.
 
 ---
 
