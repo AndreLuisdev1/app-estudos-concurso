@@ -368,6 +368,93 @@ function pdfDeTeste() {
   return Buffer.from(gerarPdf(['texto']))
 }
 
+test('gráficos exibem os valores das RPCs e conquistas mostram o estado do catálogo', async ({ page }, dados) => {
+  test.skip(dados.project.name !== 'com-dados', 'Os gráficos usam respostas semeadas na prova fictícia.')
+  test.setTimeout(120_000)
+  const banco = createClient(process.env.ESTUDOS_E2E_API!, process.env.ESTUDOS_E2E_CHAVE_ADMIN!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+  const sufixo = randomUUID().slice(0, 8)
+  const conta = { email: `graficos-${sufixo}@exemplo.test`, papel: 'estudante' } as const
+  const usuario = await criarConta(banco, conta)
+  const { data: prova } = await banco.from('provas').select('id').eq('nome', 'Prova de exemplo').single()
+  const { data: folhas } = await banco.from('assuntos').select('id,codigo').eq('prova_id', prova!.id).in('codigo', ['3.1', '3.2']).order('codigo')
+  const questoes = [randomUUID(), randomUUID(), randomUUID()]
+  const alternativas = ['A', 'B', 'C', 'D', 'E'].map(letra => ({ letra, texto: `Opção ${letra}` }))
+  const hoje = new Date().toISOString()
+  const anterior = new Date(Date.now() - 8 * 86_400_000).toISOString()
+  const percentual = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 2 })
+  const rpc = (nome: string) => page.waitForResponse(resposta => resposta.ok() && new URL(resposta.url()).pathname.endsWith(`/rpc/${nome}`))
+
+  try {
+    expect((await banco.from('questoes').insert(questoes.map((id, indice) => ({ id, prova_id: prova!.id,
+      assunto_id: folhas![indice % 2]!.id, enunciado: `Questão fictícia de gráfico ${id}`, alternativas,
+      origem: 'gerada', gabarito: 'A', justificativa: 'Justificativa fictícia de teste.', status: 'aprovada', hash_conteudo: '' })))).error).toBeNull()
+    expect((await banco.from('respostas').insert(Array.from({ length: 7 }, (_, indice) => ({
+      usuario_id: usuario, questao_id: questoes[indice < 5 ? 0 : 1], alternativa: indice < 5 ? 'B' : 'A',
+      correta: indice >= 5, modo: 'nova', respondida_em: indice < 5 ? anterior : hoje, id_cliente: randomUUID(),
+    })))).error).toBeNull()
+    expect((await banco.from('conquistas_usuario').insert({ usuario_id: usuario, codigo: 'primeira_resposta', obtida_em: hoje })).error).toBeNull()
+
+    const erros = acompanharErros(page)
+    await entrar(page, conta)
+    const [resumoRpc, assuntosRpc, fracosRpc, semanaRpc] = await Promise.all([
+      rpc('resumo_estudo'), rpc('desempenho_por_assunto'), rpc('assuntos_mais_fracos'), rpc('evolucao_desempenho'),
+      page.getByRole('link', { name: 'Gráficos' }).click(),
+    ])
+    const resumo = await resumoRpc.json()
+    expect(resumo).toMatchObject({ respondidas: 7, acertos: 2, estoque_disponivel: 1 })
+    const definicoes = page.locator('main dl').first().locator('dd')
+    await expect(definicoes).toHaveText(['7', '2', percentual.format(resumo.taxa), '1'])
+    const raiz = (await assuntosRpc.json()).find((item: { codigo: string }) => item.codigo === '3')
+    const porAssunto = page.getByRole('table', { name: 'Acertos e taxas por assunto' })
+    await expect(porAssunto.getByRole('row', { name: /^3 ·/ })).toContainText(`${raiz.acertos}/${raiz.total}`)
+    await expect(porAssunto.getByRole('row', { name: /^3 ·/ })).toContainText(percentual.format(raiz.taxa_suavizada))
+    const [filhosRpc] = await Promise.all([rpc('desempenho_por_assunto'), porAssunto.getByRole('button', { name: /^3 ·/ }).click()])
+    expect(filhosRpc.request().postDataJSON()).toMatchObject({ p_nivel: 2 })
+    const filho = (await filhosRpc.json()).find((item: { codigo: string }) => item.codigo === '3.1')
+    await expect(porAssunto.getByRole('row', { name: /^3\.1 ·/ })).toContainText(`${filho.acertos}/${filho.total}`)
+
+    const [fraco] = await fracosRpc.json()
+    expect(fraco.codigo).toBe('3.1')
+    await expect(page.getByRole('heading', { name: 'Assuntos mais fracos' }).locator('..').getByRole('listitem')).toContainText(`${fraco.acertos} de ${fraco.total} acertos`)
+    const valores = page.getByRole('table', { name: 'Acertos por período' })
+    await page.getByText('Ver valores por período').click()
+    await expect(valores.locator('tbody tr')).toHaveCount((await semanaRpc.json()).length)
+    const [diaRpc] = await Promise.all([rpc('evolucao_desempenho'), page.getByLabel('Período').selectOption('dia')])
+    expect(diaRpc.request().postDataJSON()).toMatchObject({ p_granularidade: 'dia' })
+    const [filtroRpc] = await Promise.all([rpc('evolucao_desempenho'), page.getByLabel('Assunto da evolução').selectOption(folhas![1]!.id)])
+    const [periodo] = await filtroRpc.json()
+    expect(periodo).toMatchObject({ total: 2, acertos: 2, taxa: 1 })
+    if (!await valores.isVisible()) await page.getByText('Ver valores por período').click()
+    await expect(valores.locator('tbody tr')).toHaveText([new RegExp(`2/2.*${percentual.format(periodo.taxa)}`)])
+    const [todosOsPeriodos] = await Promise.all([rpc('evolucao_desempenho'), page.getByLabel('Assunto da evolução').selectOption('')])
+    if (!await valores.isVisible()) await page.getByText('Ver valores por período').click()
+    await expect(valores.locator('tbody tr')).toHaveCount((await todosOsPeriodos.json()).length)
+    await expect(page.locator('canvas')).toHaveCount(2)
+    await verificarTela(page)
+    await page.screenshot({ path: dados.outputPath('graficos-desktop.png'), fullPage: true })
+    await page.setViewportSize({ width: 360, height: 800 })
+    await verificarTela(page)
+    await page.screenshot({ path: dados.outputPath('graficos-celular.png'), fullPage: true })
+
+    await page.goto('/conquistas')
+    const obtida = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Primeiro passo' }) })
+    await expect(obtida).toContainText('Obtida em')
+    await expect(obtida.locator('time')).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}T/)
+    const bloqueada = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Dez metas' }) })
+    await expect(bloqueada).toContainText('Bloqueada')
+    await expect(bloqueada).toContainText('Cumpriu a meta diária em 10 dias.')
+    await verificarTela(page)
+    await page.screenshot({ path: dados.outputPath('conquistas-celular.png'), fullPage: true })
+    expect(erros).toEqual([])
+  }
+  finally {
+    await banco.auth.admin.deleteUser(usuario)
+    await banco.from('questoes').delete().in('id', questoes)
+  }
+})
+
 test('estudo registra uma tentativa, mostra fonte e meta, respeita o teto e mantém o treino', async ({ page }, dados) => {
   test.skip(dados.project.name !== 'com-dados', 'O estudo usa a prova fictícia.')
   test.setTimeout(120_000)
