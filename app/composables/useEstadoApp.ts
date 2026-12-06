@@ -10,7 +10,7 @@ interface Onboarding {
   proximo_passo: string
 }
 
-interface Dia {
+export interface Dia {
   meta: number
   respondidas_hoje: number
   novas_hoje: number

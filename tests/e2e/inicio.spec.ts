@@ -111,6 +111,21 @@ test('o visitante é encaminhado para um login acessível', async ({ page }) => 
   expect(erros).toEqual([])
 })
 
+test('o app é instalável e abre sem rede em um dispositivo sem pacote', async ({ page, context }) => {
+  await page.goto('/login')
+  await expect(page.getByRole('heading', { name: 'Entre para estudar' })).toBeVisible()
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller))
+  const sessao = await context.newCDPSession(page)
+  const { installabilityErrors } = await sessao.send('Page.getInstallabilityErrors')
+  expect(installabilityErrors).toEqual([])
+  await sessao.detach()
+  await context.setOffline(true)
+  await page.goto('/estudo-offline')
+  await expect(page.getByRole('heading', { name: 'Estudo offline', exact: true })).toBeVisible()
+  await expect(page.getByText('Entre na sua conta com conexão para estudar offline.')).toBeVisible()
+  await verificarTela(page)
+})
+
 test('a estudante navega por todas as rotas permitidas e encerra a sessão', async ({ page }, dados) => {
   const erros = acompanharErros(page)
   await entrar(page, estudante)
@@ -148,6 +163,14 @@ test('a estudante navega por todas as rotas permitidas e encerra a sessão', asy
   await page.getByRole('button', { name: 'Ativar tema escuro' }).click()
   await page.reload()
   await expect(page.locator('html')).toHaveClass(/dark/)
+  const titulo = page.getByRole('heading', { name: 'Questões', exact: true })
+  await expect(titulo).toBeVisible()
+  const cores = await titulo.evaluate((elemento) => {
+    const raiz = getComputedStyle(document.documentElement)
+    return { esquema: raiz.colorScheme, titulo: getComputedStyle(elemento).color, raiz: raiz.color }
+  })
+  expect(cores.esquema).toBe('dark')
+  expect(cores.titulo).toBe(cores.raiz)
   await verificarTela(page)
   await page.getByRole('button', { name: 'Sair' }).click()
   await expect(page).toHaveURL(/\/login$/)
@@ -531,6 +554,99 @@ test('estudo registra uma tentativa, mostra fonte e meta, respeita o teto e mant
     await banco.auth.admin.deleteUser(usuario)
     await banco.from('questoes').delete().in('id', [primeira, segunda])
     await banco.from('materiais').delete().eq('id', material)
+  }
+})
+
+test('estudo offline retoma após recarregar e sincroniza sem duplicar XP', async ({ page, context }, dados) => {
+  test.skip(dados.project.name !== 'com-dados', 'O pacote usa a prova fictícia.')
+  test.setTimeout(120_000)
+  const banco = createClient(process.env.ESTUDOS_E2E_API!, process.env.ESTUDOS_E2E_CHAVE_ADMIN!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+  const marca = randomUUID()
+  const conta = { email: `offline-${marca.slice(0, 8)}@exemplo.test`, papel: 'estudante' } as const
+  const usuario = await criarConta(banco, conta)
+  const { data: prova } = await banco.from('provas').select('id,limite_novas_dia').eq('nome', 'Prova de exemplo').single().throwOnError()
+  const { data: assunto } = await banco.from('assuntos').select('id').eq('prova_id', prova!.id).eq('codigo', '1').single().throwOnError()
+  const questoes = Array.from({ length: 5 }, () => randomUUID())
+  const alternativas = ['A', 'B', 'C', 'D', 'E'].map(letra => ({ letra, texto: `Opção ${letra}` }))
+
+  try {
+    await banco.from('provas').update({ limite_novas_dia: 5 }).eq('id', prova!.id).throwOnError()
+    await banco.from('questoes').insert(questoes.map(id => ({
+      id, prova_id: prova!.id, assunto_id: assunto!.id, enunciado: `Questão fictícia offline ${id}`,
+      origem: 'gerada', alternativas, gabarito: 'A', justificativa: 'Justificativa fictícia para testar a correção offline.',
+      status: 'aprovada', hash_conteudo: '',
+    }))).throwOnError()
+
+    await entrar(page, conta)
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller))
+    await page.getByRole('button', { name: 'Baixar questões para estudar offline' }).click()
+    await expect(page.getByText('Questões no pacote: 5')).toBeVisible()
+    await page.setViewportSize({ width: 360, height: 800 })
+    await context.setOffline(true)
+    await page.reload()
+    await expect(page.getByText('Último estado salvo · Atualiza ao voltar a conexão.')).toBeVisible()
+    await verificarTela(page)
+
+    const inicioOffline = Date.now()
+    for (let indice = 0; indice < 3; indice++) {
+      await page.getByRole('radio', { name: 'A. Opção A' }).check()
+      await page.getByRole('button', { name: 'Responder', exact: true }).click()
+      await expect(page.getByRole('heading', { name: 'Resposta correta' })).toBeVisible()
+      await expect(page.getByText('Justificativa fictícia para testar a correção offline.')).toBeVisible()
+      await page.getByRole('button', { name: 'Próxima questão' }).click()
+      if (indice === 0) await page.reload()
+    }
+    await page.getByRole('button', { name: 'Contestar questão' }).click()
+    await page.getByLabel('Motivo da contestação (opcional)').fill('Contestação fictícia offline.')
+    await page.getByRole('button', { name: 'Confirmar contestação' }).click()
+    await page.getByRole('radio', { name: 'A. Opção A' }).check()
+    await page.getByRole('button', { name: 'Responder', exact: true }).click()
+    await page.getByRole('button', { name: 'Concluir pacote' }).click()
+    await expect(page.getByText('Pendências para enviar: 5')).toBeVisible()
+    const fimOffline = Date.now()
+    expect((await banco.from('respostas').select('id', { count: 'exact', head: true }).eq('usuario_id', usuario).throwOnError()).count).toBe(0)
+
+    await banco.from('provas').update({ limite_novas_dia: 3 }).eq('id', prova!.id).throwOnError()
+    await page.route('**/rest/v1/rpc/registrar_resposta', async (rota) => {
+      const resposta = await rota.fetch()
+      expect(resposta.ok()).toBe(true)
+      await rota.abort()
+    }, { times: 1 })
+    await context.setOffline(false)
+    await expect(page.getByText('A fila continua neste dispositivo. Tente sincronizar novamente.')).toBeVisible()
+    expect((await banco.from('respostas').select('id', { count: 'exact', head: true }).eq('usuario_id', usuario).throwOnError()).count).toBe(1)
+    await page.getByRole('button', { name: 'Sincronizar agora' }).click()
+    await expect(page.getByText(/Respostas descartadas porque o teto de questões novas foi atingido: 1/)).toBeVisible()
+    await expect(page.getByText(/Pendências para enviar/)).toHaveCount(0)
+    await expect(page.getByText(/3 de 20 respostas · 30 XP/)).toBeVisible()
+
+    const { data: respostas } = await banco.from('respostas').select('id_cliente,questao_id,respondida_em,xp_ganho').eq('usuario_id', usuario).throwOnError()
+    expect(respostas).toHaveLength(3)
+    expect(new Set(respostas!.map(resposta => resposta.id_cliente)).size).toBe(3)
+    expect(new Set(respostas!.map(resposta => resposta.questao_id)).size).toBe(3)
+    for (const resposta of respostas!) {
+      expect(resposta.xp_ganho).toBe(10)
+      expect(Date.parse(resposta.respondida_em)).toBeGreaterThanOrEqual(inicioOffline)
+      expect(Date.parse(resposta.respondida_em)).toBeLessThanOrEqual(fimOffline)
+    }
+    const { data: contestacao } = await banco.from('contestacoes').select('motivo').eq('usuario_id', usuario).single().throwOnError()
+    expect(contestacao?.motivo).toBe('Contestação fictícia offline.')
+    await verificarTela(page)
+    await page.screenshot({ path: dados.outputPath('estudo-offline-360.png') })
+    await page.getByRole('link', { name: 'Voltar para questões' }).click()
+    await page.getByRole('button', { name: 'Sair' }).click()
+    await expect(page).toHaveURL(/\/login$/)
+    await context.setOffline(true)
+    await page.goto('/estudo-offline')
+    await expect(page.getByText('Entre na sua conta com conexão para estudar offline.')).toBeVisible()
+    await expect(page.getByText('Meta de hoje')).toHaveCount(0)
+  }
+  finally {
+    await banco.from('provas').update({ limite_novas_dia: prova!.limite_novas_dia }).eq('id', prova!.id).throwOnError()
+    await banco.auth.admin.deleteUser(usuario)
+    await banco.from('questoes').delete().in('id', questoes).throwOnError()
   }
 })
 

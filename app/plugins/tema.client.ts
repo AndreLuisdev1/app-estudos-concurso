@@ -9,7 +9,6 @@ export default defineNuxtPlugin(() => {
   function aplicar() {
     escuro.value = escolha.value ?? preferencia.matches
     document.documentElement.classList.toggle('dark', escuro.value)
-    document.documentElement.style.colorScheme = escuro.value ? 'dark' : 'light'
   }
 
   watch(escolha, (valor) => {

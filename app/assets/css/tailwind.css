@@ -48,6 +48,7 @@
 }
 
 :root {
+    color-scheme: light;
     --background: oklch(0.976 0.008 164);
     --foreground: oklch(0.23 0.034 171);
     --card: oklch(1 0 0);
@@ -82,7 +83,8 @@
     --sidebar-ring: oklch(0.708 0 0);
 }
 
-.dark {
+:root.dark {
+    color-scheme: dark;
     --background: oklch(0.19 0.023 170);
     --foreground: oklch(0.985 0 0);
     --card: oklch(0.205 0 0);
@@ -120,7 +122,7 @@
   * {
     @apply border-border outline-ring/50;
     }
-  body {
+  html {
     @apply bg-background text-foreground;
     @apply font-sans;
     }

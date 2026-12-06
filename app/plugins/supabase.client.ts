@@ -8,7 +8,9 @@ export default defineNuxtPlugin<{ supabase: SupabaseClient | null }>(() => {
     const supabase = createClient(supabaseUrl, supabaseKey, { auth: { flowType: 'pkce' } })
     const router = useRouter()
     supabase.auth.onAuthStateChange((evento) => {
-      if (evento === 'SIGNED_OUT' && router.currentRoute.value.path !== '/login') {
+      if (evento !== 'SIGNED_OUT') return
+      definirContaOffline(null)
+      if (router.currentRoute.value.path !== '/login') {
         setTimeout(() => { void router.replace('/login') })
       }
     })

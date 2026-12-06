@@ -144,7 +144,9 @@ O gerador aceita também `groq`, `openrouter` e `nvidia`. Para NVIDIA, escolha u
 
 Ligue o Docker Desktop. Rode `npx playwright install chromium` uma vez para instalar o navegador usado pelos testes. Depois rode `npm run test:e2e`.
 
-O comando inicia um Supabase separado nas portas 15421 (API), 15422 (banco) e 15424 (e-mail), com o Storage ativo. A suíte cria contas e perfis fictícios e gera o PDF de Materiais durante a execução. O banco de desenvolvimento permanece intacto.
+O comando inicia um Supabase separado nas portas 15421 (API), 15422 (banco) e 15424 (e-mail), com o Storage ativo. Em seguida, gera o build estático e abre o app na porta 4173 com o mesmo service worker da versão publicada. O service worker é o código que o navegador executa em segundo plano para guardar os arquivos do app e abrir as telas sem internet.
+
+A suíte cria contas e perfis fictícios e gera o PDF de Materiais durante a execução. O banco de desenvolvimento permanece intacto.
 
 Rode `npm run test:e2e -- --project=vazio` para testar com as migrações e sem dados iniciais de estudo. Use `npm run test:e2e -- --project=com-dados` para aplicar também o `seed-dev.sql`, que cadastra uma prova fictícia.
 
@@ -167,6 +169,15 @@ Em **Evolução dos acertos**, escolha dia ou semana e filtre pelo assunto. Abra
 Em **Questões**, clique em **Ver conquistas**. Cada cartão mostra a regra e o estado. As conquistas obtidas exibem a data no fuso do estudo.
 
 Rode `npm run test:e2e -- --project=com-dados -g "gráficos exibem"` para semear respostas fictícias, comparar a tela com os valores retornados pelo banco e conferir as conquistas obtidas e bloqueadas.
+
+### Testar o estudo offline
+
+1. Com conexão e questões novas disponíveis, entre como estudante. Em **Questões**, clique em **Baixar questões para estudar offline**. O pacote traz até 30 questões novas, limitado ao saldo do teto diário.
+2. Desative a conexão e recarregue **Estudo offline**. Responda uma questão para ver o gabarito e a justificativa do pacote. Confira o aviso **Atualiza ao voltar a conexão** no cartão **Meta de hoje**. O cartão mostra o último estado salvo.
+3. Para contestar uma questão, clique em **Contestar questão**, preencha o motivo se quiser e confirme. O navegador guarda o pacote, o cartão e a fila de respostas e contestações por conta no IndexedDB, o banco local do navegador.
+4. Reconecte o dispositivo com o app aberto. O app envia as pendências e atualiza a meta e o XP com os valores do servidor. Use **Sincronizar agora** se ainda houver itens na fila. Se uma resposta ultrapassar o teto de questões novas do dia em que foi dada, o app descarta essa resposta e mostra o total de descartes.
+
+Rode `npm run test:e2e -- --project=com-dados -g "instalável|estudo offline"`. A suíte consulta os critérios de instalação do Chromium, reabre a tela sem rede e testa o reenvio de uma resposta já gravada, a contestação e o aviso de teto. A instalação manual em um celular fica fora dessa verificação.
 
 ## Ferramentas de terceiros (instale na sua conta, fora do repositório)
 
