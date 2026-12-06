@@ -163,6 +163,14 @@ test('a estudante navega por todas as rotas permitidas e encerra a sessão', asy
   await page.getByRole('button', { name: 'Ativar tema escuro' }).click()
   await page.reload()
   await expect(page.locator('html')).toHaveClass(/dark/)
+  const titulo = page.getByRole('heading', { name: 'Questões', exact: true })
+  await expect(titulo).toBeVisible()
+  const cores = await titulo.evaluate((elemento) => {
+    const raiz = getComputedStyle(document.documentElement)
+    return { esquema: raiz.colorScheme, titulo: getComputedStyle(elemento).color, raiz: raiz.color }
+  })
+  expect(cores.esquema).toBe('dark')
+  expect(cores.titulo).toBe(cores.raiz)
   await verificarTela(page)
   await page.getByRole('button', { name: 'Sair' }).click()
   await expect(page).toHaveURL(/\/login$/)
