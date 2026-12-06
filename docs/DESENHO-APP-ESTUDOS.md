@@ -942,11 +942,13 @@ André (P1) e dos materiais. Entregar o app à Julia = E15 concluída **e** E16 
 
 - Confirmar a instalação pelo menu do navegador em um aparelho real durante a E15. O CI da E14 passou na PR #15 antes do merge.
 
-### 16.8 Preparação local da E15
+### 16.8 Publicação e verificação da E15
 
 - O workflow de produção fica na `main` e é acionado manualmente. Gera o site para Cloudflare Workers Static Assets e publica as duas Edge Functions. O build e o dry-run do Wrangler passaram.
 - O modelo de backup é instalado no repositório privado. O ensaio local gerou um pacote cifrado com `age` 1.4.0, restaurou três contas fictícias, dois perfis e a prova de exemplo e conferiu a RLS.
-- Pendências da E15: publicar o site, confirmar o cron ocioso do projeto remoto, publicar o primeiro backup privado e verificar a instalação em um aparelho real. O login por link para a estudante depende do SMTP de produção, a definir com o André. [SMTP do Supabase](https://supabase.com/docs/guides/auth/auth-smtp)
+- O site foi publicado no Cloudflare e abriu sem rede no Chromium. No Supabase, as migrações pendentes foram aplicadas, as 20 tabelas públicas têm RLS e os jobs de geração e ingestão rodaram com zero linhas. O cadastro público foi desativado.
+- O primeiro arquivo cifrado foi publicado na Release privada e conferido por SHA-256. O workflow semanal está no repositório privado, com Actions desativado até cadastrar a conexão do banco e confirmar a condição de custo zero.
+- Pendências da E15: ativar e testar o backup semanal, configurar o SMTP, cadastrar os dois perfis e verificar a instalação em um aparelho real. [SMTP do Supabase](https://supabase.com/docs/guides/auth/auth-smtp)
 
 ---
 
