@@ -788,7 +788,7 @@ Workflow semanal agendado nesse repositório privado:
 Zero custo: o repositório privado usa o uso incluído do GitHub Free (US$ 12/mês, §13.1) e, **sem forma de pagamento
 cadastrada, o GitHub bloqueia o excedente em vez de cobrar**. **Não cadastrar cartão** no GitHub.
 - O Storage (PDFs) não entra no dump. Os originais ficam com o André.
-- Teste de restauração mensal num banco local (`testes-locais/aplicar.sh` + `psql < dump`).
+- Teste de restauração mensal num Supabase local descartável a partir das migrações e do dump de dados. O comando `npm run backup:test` ensaia o fluxo com dados fictícios. Veja o [guia de operação](OPERACAO.md).
 - Plano B, se o André preferir: o mesmo dump cifrado no Google Drive dele via `rclone` (exige guardar um token OAuth como secret).
 
 ### 14.5 Manter o projeto acordado
@@ -940,7 +940,13 @@ André (P1) e dos materiais. Entregar o app à Julia = E15 concluída **e** E16 
 
 #### Pendências
 
-- Confirmar o CI da E14 na PR e a instalação pelo menu do navegador em um aparelho real durante a E15.
+- Confirmar a instalação pelo menu do navegador em um aparelho real durante a E15. O CI da E14 passou na PR #15 antes do merge.
+
+### 16.8 Preparação local da E15
+
+- O workflow de produção fica na `main` e é acionado manualmente. Gera o site para Cloudflare Workers Static Assets e publica as duas Edge Functions. O build e o dry-run do Wrangler passaram.
+- O modelo de backup é instalado no repositório privado. O ensaio local gerou um pacote cifrado com `age` 1.4.0, restaurou três contas fictícias, dois perfis e a prova de exemplo e conferiu a RLS.
+- Pendências da E15: publicar o site, confirmar o cron ocioso do projeto remoto, publicar o primeiro backup privado e verificar a instalação em um aparelho real. O login por link para a estudante depende do SMTP de produção, a definir com o André. [SMTP do Supabase](https://supabase.com/docs/guides/auth/auth-smtp)
 
 ---
 
