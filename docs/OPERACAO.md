@@ -30,22 +30,24 @@ order by d.start_time desc
 limit 6;
 ```
 
-## Ativar o backup privado
+## Ativar o backup semanal
 
-1. Crie o repositório privado de backup e deixe o GitHub no plano Free sem forma de pagamento. Copie os dois arquivos de [operacao/backup-privado](../operacao/backup-privado), preservando o caminho `.github/workflows/backup.yml`. Eles ficam na raiz desse repositório.
-2. Com `age` 1.4.0 ou mais recente, gere uma identidade com `age-keygen -o identidade-estudos.txt`. O workflow usa a versão 1.4.0, que suporta as chaves pós-quânticas geradas por padrão. Guarde o arquivo no seu gerenciador de senhas ou em armazenamento privado. Use `age-keygen -y identidade-estudos.txt` para obter a parte pública. [Versão 1.4.0 do age](https://github.com/FiloSottile/age/releases/tag/v1.4.0)
-3. No repositório privado, cadastre a parte pública como variável `BACKUP_AGE_DESTINATARIO`. Cadastre como secret `SUPABASE_DB_URL` a conexão do **Session pooler** (porta 5432), com autenticação e TLS.
-4. Execute **Backup semanal do banco** uma vez pela aba **Actions** e confirme que a Release privada contém `estudos.tar.gz.age`. O workflow roda semanalmente e remove apenas Releases de backup geradas por ele com mais de oito semanas.
+1. Use a identidade de backup que você já guarda em local privado. Caso precise criar uma, use `age` 1.4.0 e `age-keygen -o identidade-estudos.txt`. Obtenha a parte pública com `age-keygen -y identidade-estudos.txt`. A identidade privada fica fora do GitHub. [Versão 1.4.0 do age](https://github.com/FiloSottile/age/releases/tag/v1.4.0)
+2. No repositório do app, crie o ambiente `backup` em **Settings → Environments** e restrinja-o à branch `main`. Nesse ambiente, cadastre a parte pública como variável `BACKUP_AGE_DESTINATARIO`. Cadastre como secret `SUPABASE_DB_URL` a conexão do **Session pooler** (porta 5432) do projeto da Julia, com autenticação e TLS.
+3. Com o workflow na `main`, execute **Backup semanal do banco** na aba **Actions**. Confira que o artefato contém apenas `estudos.tar.gz.age` e que sua identidade consegue descriptografá-lo. Só então desative o agendamento anterior no repositório privado.
+4. O workflow roda aos domingos às 07h23 UTC (04h23 em Brasília). Cada artefato expira após 30 dias. Confira a cota de armazenamento de artefatos em **Billing & licensing** à medida que o banco crescer. [Uso do GitHub Actions](https://docs.github.com/en/billing/concepts/product-billing/github-actions)
 
-O pacote inclui o esquema de `public` e os dados de `public` e `auth`. Sessões, tokens temporários, logs de auditoria do Auth, Vault e arquivos do Storage ficam fora do backup. Guarde os PDFs originais separadamente e recrie os segredos no projeto de destino.
+O pacote inclui o esquema de `public` e `private` e os dados de `public`, `private` e `auth`. O Supabase de destino fornece o esquema gerenciado de `auth`. Sessões, tokens temporários, logs de auditoria do Auth, Vault e arquivos do Storage ficam fora do backup. Guarde os PDFs originais separadamente e recrie os segredos no projeto de destino.
 
-Se houver pausa por falta de uso, reative o projeto pelo painel do Supabase. Avalie o ping diário do §14.5 se o problema aparecer após a publicação.
+## Separar a cota do Nails
+
+Mova o projeto da Julia para uma organização Free dedicada se ele ainda estiver junto com o Nails. O Storage é contabilizado por organização. Confira as condições de transferência no painel e valide login, site e backup depois da mudança. [Limites e cobrança por organização](https://supabase.com/docs/guides/platform/billing-on-supabase) · [Requisitos da transferência](https://supabase.com/docs/guides/platform/project-transfer/requirements)
 
 ## Ensaio de restauração
 
 Com Docker Desktop, Bash, `age`, `age-keygen` e `tar` no PATH, rode `npm run backup:test`. O script inicia um Supabase isolado, usa as migrações e contas fictícias, cria um backup com uma chave descartável e confere os dados e a RLS depois de restaurar o pacote.
 
-Para o ensaio mensal da cópia de produção, salve a Release em uma pasta privada e descriptografe o arquivo. Use uma instância Supabase local descartável com as mesmas migrações e sem seed. As migrações repõem o esquema, as políticas, o histórico e os jobs. `esquema.sql` fica como referência da cópia original.
+Para o ensaio mensal da cópia de produção, baixe o artefato em uma pasta privada e extraia o arquivo cifrado. Use uma instância Supabase local descartável com as mesmas migrações e sem seed. As migrações repõem o esquema, as políticas, o histórico e os jobs. Se o backup incluir objetos de `private` ausentes nas migrações, recrie-os a partir de `esquema.sql` antes de importar os dados.
 
 ```bash
 age -d -i identidade-estudos.txt -o estudos.tar.gz estudos.tar.gz.age

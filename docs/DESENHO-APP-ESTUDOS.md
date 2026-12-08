@@ -185,7 +185,7 @@ admin pode retirar as geradas de um assunto e importar um novo lote ou habilitar
 | RNF-06 | Fuso America/Sao_Paulo em todas as datas exibidas e agregações diárias |
 | RNF-07 | Banco abaixo de 400 MB (cota de 500 MB) e Storage abaixo de 900 MB (cota de 1 GB). Painel de uso no admin |
 | RNF-08 | Observabilidade: toda chamada de IA registrada (`execucoes_modelo`) com tokens, latência e status |
-| RNF-09 | Backup semanal, cifrado, em destino **privado** (§14.4) |
+| RNF-09 | Backup semanal e cifrado, retido por 30 dias (§14.4) |
 | RNF-10 | Mesma família técnica da Agenda da Rachel: Nuxt 4, TypeScript strict, shadcn-vue, Tailwind v4, Vitest, Playwright |
 
 ---
@@ -717,8 +717,7 @@ As barras e a linha têm tabelas acessíveis. A tabela de assuntos também abre 
 | Edge Functions | 500 mil invocações/mês; 150 s; 2 s de CPU; 256 MB | Até 1.440 (geração) + 720 (ingestão) por dia ≈ **65 mil/mês**, com folga | OK |
 | Supabase pausa | Após ~1 semana de baixa atividade | Projeto remoto criado só na E15; uso diário da Julia; ping (§14.5) | — |
 | Projetos ativos | 2 no Free (Rachel + Julia) — D1 | A vaga da Julia só é usada a partir da E15 | Sem vaga para um 3º projeto |
-| GitHub Actions (repositório **privado** de backup) | **US$ 12/mês de uso incluído** no GitHub Free (docs.github.com/en/billing/concepts/product-billing/github-actions); runner Linux de 2 núcleos custa US$ 0,006/min. **Sem forma de pagamento cadastrada, o uso é bloqueado ao esgotar** (não há cobrança) | 1 job semanal de poucos minutos | Folga grande; **não cadastrar cartão** |
-| GitHub Actions (repositório **público** do app) | Runners padrão **gratuitos** em repositório público (mesma página) | CI | OK |
+| GitHub Actions (repositório **público** do app) | Runners padrão gratuitos. Armazenamento de artefatos sujeito à franquia da conta ([cobrança](https://docs.github.com/en/billing/concepts/product-billing/github-actions)) | CI e um backup semanal com retenção de 30 dias | Acompanhar o tamanho das cópias e manter a conta sem pagamento cadastrado |
 | GitHub Releases | Cada arquivo < 2 GiB; sem limite do total (docs.github.com/en/repositories/releasing-projects-on-github/about-releases) | 1 dump cifrado por semana | OK |
 | Gemini Flash-Lite | ~500 RPD / 15 RPM (observado) | OCR, estruturação e reposição quando ligada | Acompanhar cotas |
 | Groq (por modelo) | 1.000 RPD, 200 k TPD, 8 k TPM (pesquisa da §6.1) | Reserva sujeita à avaliação para reposição | Sem consumo na importação |
@@ -757,7 +756,7 @@ Na E16, o André decide o tamanho do banco a partir do piloto (§9.1), do tempo 
 | PDFs, livros, apostilas, cadernos, gabaritos | Supabase Storage privado (e no PC do André) |
 | Lotes do ChatGPT, questões geradas e oficiais | Arquivos de importação no PC do André, fora do repositório. Conteúdo importado no banco privado |
 | Respostas, e-mails e UUIDs reais | Só no banco |
-| Dumps de backup | Destino privado (§14.4) |
+| Dumps de backup em texto claro | Área temporária do runner antes da cifragem (§14.4) |
 
 Medidas:
 - `.gitignore` do anexo (`*.pdf`, `.env*`, `backups/`, `*.dump`).
@@ -771,32 +770,20 @@ Medidas:
 - `.codex/config.toml` sem chave, token nem URL de projeto real (chave opcional do Context7 só por variável de ambiente); skills e prompts sem trecho de prova.
 - Conferidor local `bash .agents/skills/encerrar-etapa/scripts/verificar-repo-publico.sh` antes de cada commit de etapa (arquivo proibido, padrões de segredo, `.gitignore`); o `gitleaks` do CI continua sendo a barreira principal.
 
-### 14.4 Backup (D14 ajustado; P5 decidida: repositório PRIVADO separado, cifrado)
-**Decisão do André (P5):** backup cifrado em um **repositório privado separado** (nome sugerido: `estudos-backup`). Nunca no
-repositório público.
+### 14.4 Backup semanal (D14 e P5)
 
-Workflow semanal agendado nesse repositório privado:
-1. `supabase db dump` (esquema) e `supabase db dump --data-only` (dados). **Conexão:** o plano Free só tem conexão direta por
-   **IPv6**; para redes só IPv4 a doc manda usar o **shared pooler em modo sessão** (supabase.com/docs/guides/database/connecting-to-postgres).
-   Os runners do GitHub são IPv4 (a confirmar), então usar a **string do "Session pooler"** (porta 5432), guardada como secret
-   `SUPABASE_DB_URL` **desse** repositório.
-2. Compactar e **cifrar com `age`** (chave **pública** no workflow; a **privada** fica só com o André, fora do GitHub, p.ex. no
-   gerenciador de senhas).
-3. Publicar como asset de uma **Release** semanal (limite de 2 GiB por arquivo, mais que suficiente) e apagar as releases com mais
-   de 8 semanas.
+O GitHub Actions roda no repositório do app. Usa o pooler em modo sessão, com a conexão no secret `SUPABASE_DB_URL`. A CLI exporta o esquema de `public` e `private` e os dados de `public`, `private` e `auth`. Sessões e tokens temporários ficam de fora.
 
-Zero custo: o repositório privado usa o uso incluído do GitHub Free (US$ 12/mês, §13.1) e, **sem forma de pagamento
-cadastrada, o GitHub bloqueia o excedente em vez de cobrar**. **Não cadastrar cartão** no GitHub.
-- O Storage (PDFs) não entra no dump. Os originais ficam com o André.
-- Teste de restauração mensal num Supabase local descartável a partir das migrações e do dump de dados. O comando `npm run backup:test` ensaia o fluxo com dados fictícios. Veja o [guia de operação](OPERACAO.md).
-- Plano B, se o André preferir: o mesmo dump cifrado no Google Drive dele via `rclone` (exige guardar um token OAuth como secret).
+O arquivo é compactado e cifrado com `age` antes de ser enviado ao GitHub como artefato por 30 dias. O repositório é público. A chave privada fica com o André, fora do GitHub. PDFs do Storage e segredos do Vault ficam fora do dump.
+
+Mantenha a conta sem forma de pagamento e acompanhe o uso de artefatos no GitHub. O ensaio de restauração usa um Supabase local descartável. Veja o [guia de operação](OPERACAO.md).
 
 ### 14.5 Manter o projeto acordado
 - O Supabase considera inativo o projeto com poucas consultas de usuário na semana (docs: free-project-pausing). Não está claro
   se o pg_cron conta. Como o app **nasce sem uso** (sem prova, sem materiais), há risco real de pausa:
   - **o projeto remoto só é criado na E15** e o uso começa logo em seguida (onboarding, materiais);
   - o workflow de backup semanal conecta no banco;
-  - se houver um período sem uso depois do deploy, um 2º workflow **diário** no repositório privado de backup roda um `select 1`
+  - se houver um período sem uso depois do deploy, um 2º workflow no repositório do app roda um `select 1`
     pela mesma connection string (consulta de verdade ao Postgres). A confirmar se é necessário.
 - Se o projeto pausar: reativar no painel. Os dados ficam preservados por até 1 ano (mesma doc).
 
@@ -865,7 +852,7 @@ Provedores de IA **sempre mockados** nos testes (`FakeAdapter`). Nenhum teste de
 | E12 | **Questões (estudo) + gamificação**                                            | Fila (`proximas_questoes`), seletor Novas/Treino/Prova real, card do dia (`estado_do_dia`), resposta com feedback de XP/nível/sequência/conquistas, referências, contestar, filtro por assunto, mensagem de teto atingido (`DL001`), troca de meta (`definir_meta_diaria`), lembrete dentro do app                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Playwright: responder → resultado e referências visíveis; a 21ª nova do dia mostra a mensagem do teto e o Treino segue liberado; cumprir a meta mostra +20 XP e sequência 1; contestar remove para sempre; idempotência ao clicar 2×; `prefers-reduced-motion` respeitado. Vitest: formatação do card e escolha do texto do lembrete                                                                                                               |
 | E13 | **Gráficos + Conquistas**                                                      | 4 gráficos/cards do §12 e a página `/conquistas`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Vitest de formatação; Playwright com dados semeados: números iguais aos das RPCs; conquistas bloqueadas/desbloqueadas corretas                                                                                                                                                                                                                                                                                                                     |
 | E14 | **PWA + offline**                                                              | Manifest, ícones, service worker, pacote de `min(30, restantes_novas)` questões, fila de sincronização, tratamento de `DL001`/`23505`, aviso de offline                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Playwright em modo offline: responder 3, voltar online, 3 respostas no banco e nenhuma duplicada, XP uma vez só; resposta recusada por teto é descartada com aviso; Chromium confirma a instalabilidade da PWA                                                                                                                                                                                                                                                      |
-| E15 | **Deploy e operação**                                                          | **Criar o projeto Supabase remoto** (§7.6), `deploy.yml` (Cloudflare), deploy das Edge Functions, secrets, Vault, repositório privado de backup + workflow cifrado com `age` + teste de restauração, ping diário se necessário                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Site no ar; cron rodando (ver `cron.job_run_details`) e **ocioso** enquanto não houver material; backup cifrado da semana existe; restauração local ok                                                                                                                                                                                                                                                                                             |
+| E15 | **Deploy e operação**                                                          | **Criar o projeto Supabase remoto** (§7.6), `deploy.yml` (Cloudflare), deploy das Edge Functions, secrets, Vault, workflow de backup cifrado com `age` + teste de restauração, ping diário se necessário                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Site no ar; cron rodando (ver `cron.job_run_details`) e **ocioso** enquanto não houver material; backup cifrado disponível; restauração local ok                                                                                                                                                                                                                                                                                             |
 | E16 | **Piloto e formação do banco inicial** | Com prova confirmada, edital e fontes privadas, preparar o piloto no ChatGPT, importar e revisar (§9.1). Importar cadernos disponíveis com gabarito oficial. Expandir por assunto conforme o resultado do piloto | André registra aproveitamento e tempo de revisão, confere cobertura e libera o estoque aprovado. Julia consegue estudar com a reposição desligada e acessar as oficiais revisadas em Prova real |
 
 **Dependências.** E0–E15 não precisam de prova, data nem material reais: usam o seed de desenvolvimento e fixtures. E16 depende do
@@ -960,7 +947,7 @@ André (P1) e dos materiais. Entregar o app à Julia = E15 concluída **e** E16 
 | Poucas provas anteriores, estilo fraco | Média | Médio | Usar cadernos disponíveis e notas de estilo da prova |
 | OCR ruim em livro escaneado | Média | Médio | `ocrmypdf` local; ver o texto da página na tela de material; reprocessar |
 | Storage de 1 GB enche | Média | Médio | Limite de 50 MB por arquivo; apagar o PDF depois de pronto; painel de uso |
-| Projeto Supabase pausa | Baixa | Médio | Uso diário, backup semanal, ping |
+| Projeto Supabase pausa | Baixa | Médio | Uso diário, backup semanal e ping se necessário |
 | Termos da NVIDIA (uso indevido) | — | Alto | Fora da produção por constraint; só no harness |
 | Z.ai (Entity List, qualidade de modelo pequeno) | Média | Baixo | Só reserva, desligada até avaliar |
 | Duplicatas semânticas | Média | Baixo | v2: comparar embedding do enunciado (cosseno > 0,92 = duplicada) |
@@ -983,7 +970,7 @@ André (P1) e dos materiais. Entregar o app à Julia = E15 concluída **e** E16 
 | P2 | **20 questões novas por dia**, configurável; gamificação estilo Duolingo (§7.7), sem push na v1 |
 | P3 | Embeddings com **Cloudflare bge-m3** (1024 dim) |
 | P4 | **Z.ai GLM-4.7-Flash como reserva**, ativada se passar na avaliação em pt-BR (§6.4) |
-| P5 | Backup **cifrado em repositório privado separado** (§14.4) |
+| P5 | Backup semanal **cifrado** no repositório do app, com retenção de 30 dias (§14.4) |
 | P6 | **Cadernos da Funcamp como estilo provisório**; trocar de prova/banca é trocar dados (§2.4) |
 
 As decisões D1–D17 estão em `DECISOES.md`. A D17 registra a mudança no abastecimento de questões em 03/12/2026.

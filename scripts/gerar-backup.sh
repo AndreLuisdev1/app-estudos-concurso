@@ -9,15 +9,18 @@ temporario=$(mktemp -d)
 trap 'rm -rf -- "$temporario"' EXIT
 
 dump() {
-  npx --yes supabase@3.4.0 db dump --remote="$SUPABASE_DB_URL" "$@"
+  if ! npx --yes supabase@3.4.0 db dump --remote="$SUPABASE_DB_URL" "$@" >"$temporario/dump.log" 2>&1; then
+    echo 'Falha no dump do Supabase. Confira a conexão e as permissões do banco.' >&2
+    return 1
+  fi
 }
 
-dump --schema public --file "$temporario/esquema.sql" >/dev/null
-dump --schema public,auth --data-only --use-copy --file "$temporario/dados.sql" \
+dump --schema public,private --file "$temporario/esquema.sql"
+dump --schema public,private,auth --data-only --use-copy --file "$temporario/dados.sql" \
   --exclude auth.schema_migrations --exclude auth.audit_log_entries \
   --exclude auth.sessions --exclude auth.refresh_tokens --exclude auth.one_time_tokens \
   --exclude auth.flow_state --exclude auth.mfa_amr_claims --exclude auth.mfa_challenges \
-  --exclude auth.saml_relay_states >/dev/null
+  --exclude auth.saml_relay_states
 test -s "$temporario/esquema.sql"
 test -s "$temporario/dados.sql"
 

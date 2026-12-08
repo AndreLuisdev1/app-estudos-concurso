@@ -63,9 +63,14 @@ try {
   assert.equal(new URL(DB_URL).port, '16422')
   rodar('age-keygen', ['-o', identidade], { stdio: ['ignore', 'pipe', 'pipe'] })
   const destinatario = rodar('age-keygen', ['-y', identidade])
-  rodar(bash, ['operacao/backup-privado/gerar-backup.sh', imagem], {
-    env: { ...process.env, SUPABASE_DB_URL: DB_URL, BACKUP_AGE_DESTINATARIO: destinatario },
-  })
+  const envBackup = { ...process.env, SUPABASE_DB_URL: DB_URL, BACKUP_AGE_DESTINATARIO: destinatario }
+  rodar(bash, ['scripts/gerar-backup.sh', join(pasta, 'sem-private.age')], { env: envBackup })
+  psql(`
+    create schema private;
+    create table private.exemplo_backup (valor text not null);
+    insert into private.exemplo_backup values ('Dado fictício');
+  `)
+  rodar(bash, ['scripts/gerar-backup.sh', imagem], { env: envBackup })
   const arquivo = join(pasta, 'estudos.tar.gz')
   rodar('age', ['-d', '-i', identidade, '-o', arquivo, imagem])
   rodar('tar', ['-xzf', arquivo, '-C', pasta, 'esquema.sql', 'dados.sql'])
@@ -73,6 +78,8 @@ try {
   const esquema = readFileSync(join(pasta, 'esquema.sql'), 'utf8')
   const dados = readFileSync(join(pasta, 'dados.sql'), 'utf8')
   assert.match(esquema, /CREATE TABLE (?:IF NOT EXISTS )?"?public"?\."?perfis"?/)
+  assert.match(esquema, /CREATE TABLE (?:IF NOT EXISTS )?"?private"?\."?exemplo_backup"?/)
+  assert.match(dados, /^COPY "?auth"?\."?users"?\b/m)
   assert.doesNotMatch(dados, /^COPY "?auth"?\."?(sessions|refresh_tokens|schema_migrations)"?\b/m)
   psql(`
     delete from auth.users where email like '%@exemplo.test';
@@ -80,11 +87,13 @@ try {
     delete from public.configuracoes;
     delete from public.provedores_modelo;
     delete from public.conquistas;
+    delete from private.exemplo_backup;
   `)
   assert.equal(psql(conferir), '0\n0\n0\n1')
   psql('SET session_replication_role = replica;\n' + dados)
   assert.equal(psql(conferir), '3\n2\n1\n1')
-  console.log('Backup cifrado, 3 contas fictícias, 2 perfis, prova de exemplo e RLS conferidos após a restauração.')
+  assert.equal(psql("select valor from private.exemplo_backup;"), 'Dado fictício')
+  console.log('Backup com e sem private. Restauração dos dados de public, private e auth e conferência de RLS concluídas.')
 }
 finally {
   try {
