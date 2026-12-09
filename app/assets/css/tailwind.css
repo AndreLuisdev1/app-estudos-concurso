@@ -126,6 +126,9 @@
     @apply bg-background text-foreground;
     @apply font-sans;
     }
+  body {
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-ring;
   }

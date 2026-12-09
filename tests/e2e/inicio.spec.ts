@@ -140,7 +140,7 @@ test('a estudante navega por todas as rotas permitidas e encerra a sessão', asy
     ['/materiais/' + rotaId, 'Material', 'Material não encontrado.'],
     ['/questoes/' + rotaId, 'Questão', 'Questão não encontrada.'],
     ['/graficos', 'Gráficos', 'Responda algumas questões para ver seu desempenho.'],
-    ['/conquistas', 'Conquistas', 'Primeiro passo'],
+    ['/conquistas', 'Conquistas', 'Novata'],
   ]
   for (const [rota, titulo, mensagem] of rotas) {
     await page.goto(rota!)
@@ -163,6 +163,8 @@ test('a estudante navega por todas as rotas permitidas e encerra a sessão', asy
   await page.getByRole('button', { name: 'Ativar tema escuro' }).click()
   await page.reload()
   await expect(page.locator('html')).toHaveClass(/dark/)
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#322047')
+  await expect(page.locator('meta[name="viewport"]')).toHaveAttribute('content', /viewport-fit=cover/)
   const titulo = page.getByRole('heading', { name: 'Questões', exact: true })
   await expect(titulo).toBeVisible()
   const cores = await titulo.evaluate((elemento) => {
@@ -462,14 +464,20 @@ test('gráficos exibem os valores das RPCs e conquistas mostram o estado do cat�
     await page.screenshot({ path: dados.outputPath('graficos-celular.png'), fullPage: true })
 
     await page.goto('/conquistas')
-    const obtida = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Primeiro passo' }) })
+    await expect(page.getByRole('listitem').filter({ has: page.locator('img') })).toHaveCount(10)
+    const obtida = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Novata' }) })
     await expect(obtida).toContainText('Obtida em')
     await expect(obtida.locator('time')).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}T/)
-    const bloqueada = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Dez metas' }) })
+    await expect(obtida.locator('img')).toHaveJSProperty('naturalWidth', 80)
+    await expect(obtida.locator('img')).toHaveCSS('filter', 'none')
+    const bloqueada = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Dedicada' }) })
     await expect(bloqueada).toContainText('Bloqueada')
     await expect(bloqueada).toContainText('Cumpriu a meta diária em 10 dias.')
+    await expect(bloqueada.locator('img')).toHaveCSS('filter', 'grayscale(1)')
     await verificarTela(page)
     await page.screenshot({ path: dados.outputPath('conquistas-celular.png'), fullPage: true })
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.screenshot({ path: dados.outputPath('conquistas-desktop.png'), fullPage: true })
     expect(erros).toEqual([])
   }
   finally {
@@ -519,6 +527,8 @@ test('estudo registra uma tentativa, mostra fonte e meta, respeita o teto e mant
     await page.getByRole('radio', { name: 'B. Opção B' }).check()
     await page.getByRole('button', { name: 'Confirmar resposta' }).click({ clickCount: 2 })
     await expect(page.getByText('Resposta errada. Gabarito: A')).toBeVisible()
+    const conquista = page.locator('p').filter({ hasText: 'Nova conquista: Novata' })
+    await expect(conquista.locator('img')).toHaveJSProperty('naturalWidth', 80)
     await expect(page.getByText('+20 XP', { exact: true })).toBeVisible()
     await expect(page.getByText('Sequência: 1 dia')).toBeVisible()
     await expect(page.getByRole('link', { name: 'Abrir material' })).toHaveAttribute('href', `/materiais/${material}?pagina=1`)

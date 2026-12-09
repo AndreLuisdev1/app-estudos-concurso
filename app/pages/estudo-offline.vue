@@ -50,7 +50,7 @@ async function salvar(tipo: EventoOffline['tipo']) {
 </script>
 
 <template>
-  <main class="mx-auto grid w-full max-w-2xl gap-4 px-4 py-6 sm:px-6">
+  <main class="mx-auto grid w-full max-w-2xl gap-4 px-4 pt-[max(--spacing(6),env(safe-area-inset-top))] pb-[max(--spacing(6),env(safe-area-inset-bottom))] sm:px-6">
     <header class="flex flex-wrap items-center justify-between gap-2">
       <h1 class="text-2xl font-semibold">Estudo offline</h1>
       <Button v-if="online" as-child variant="outline" class="min-h-11">

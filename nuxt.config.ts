@@ -1,6 +1,8 @@
 import tailwindcss from '@tailwindcss/vite'
 import { defineNuxtConfig } from 'nuxt/config'
 
+const corTema = '#322047'
+
 export default defineNuxtConfig({
   ssr: false,
   devtools: { enabled: false },
@@ -15,7 +17,7 @@ export default defineNuxtConfig({
       lang: 'pt-BR',
       start_url: '/',
       display: 'standalone',
-      theme_color: '#322047',
+      theme_color: corTema,
       background_color: '#faf8fc',
       icons: [
         { src: '/icone-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
@@ -43,6 +45,8 @@ export default defineNuxtConfig({
     head: {
       htmlAttrs: { lang: 'pt-BR' },
       title: 'Estudos da Julia',
+      viewport: 'width=device-width, initial-scale=1, viewport-fit=cover',
+      meta: [{ name: 'theme-color', content: corTema }],
       link: [{ rel: 'apple-touch-icon', href: '/icone-192.png' }],
     },
   },
