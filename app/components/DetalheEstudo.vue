@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Button } from '~/components/ui/button'
 import { Card } from '~/components/ui/card'
+import { titulosConquistas } from '~/utils/avatares-conquistas'
 
 const { $supabase } = useNuxtApp()
 const { perfil } = useAcesso()
@@ -42,7 +43,7 @@ const { data: questao, status, error, refresh } = useAsyncData(
 const opcao = ref('')
 const tentativa = ref('')
 const resultado = ref<Resultado>()
-const conquistas = ref<string[]>([])
+const conquistas = ref<{ codigo: string, nome: string }[]>([])
 const avisoMeta = ref(false)
 const subiuNivel = ref(false)
 const ocupada = ref(false)
@@ -71,10 +72,13 @@ async function responder() {
     resultado.value = data
     avisoMeta.value = data.meta_cumprida_hoje && (diaAnterior?.respondidas_hoje ?? 0) < (diaAnterior?.meta ?? 0)
     subiuNivel.value = data.nivel > (diaAnterior?.nivel ?? data.nivel)
-    conquistas.value = data.conquistas
     if (data.conquistas.length) {
       const catalogo = await $supabase.from('conquistas').select('codigo,nome').in('codigo', data.conquistas)
-      if (catalogo.data) conquistas.value = catalogo.data.map(item => item.nome)
+      const nomes = new Map<string, string>(catalogo.data?.map(item => [item.codigo, item.nome]))
+      conquistas.value = data.conquistas.map(codigo => ({
+        codigo,
+        nome: titulosConquistas.get(codigo) ?? nomes.get(codigo) ?? codigo,
+      }))
     }
     await carregar()
   }
@@ -134,7 +138,17 @@ async function contestar() {
         <p v-if="avisoMeta">Meta do dia cumprida!</p>
         <p v-if="subiuNivel">Subiu para o nível {{ resultado.nivel }}.</p>
         <p>Sequência: {{ resultado.sequencia }} {{ resultado.sequencia === 1 ? 'dia' : 'dias' }}</p>
-        <p v-for="conquista in conquistas" :key="conquista">Nova conquista: {{ conquista }}</p>
+        <p v-for="conquista in conquistas" :key="conquista.codigo" class="flex items-center gap-2">
+          <img
+            v-if="titulosConquistas.has(conquista.codigo)"
+            :src="`/conquistas/${conquista.codigo}.png`"
+            alt=""
+            width="40"
+            height="40"
+            class="size-10 shrink-0 [image-rendering:pixelated]"
+          >
+          <span>Nova conquista: {{ conquista.nome }}</span>
+        </p>
         <p v-if="questao.justificativa" class="whitespace-pre-wrap">{{ questao.justificativa }}</p>
       </div>
       <section v-if="resultado" class="space-y-2">

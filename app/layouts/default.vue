@@ -31,7 +31,7 @@ async function atualizar() {
     <a href="#conteudo" class="sr-only z-30 rounded-md bg-card p-3 text-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2">
       Ir para o conteúdo
     </a>
-    <header class="border-b bg-card">
+    <header class="border-b bg-card pt-[env(safe-area-inset-top)]">
       <div class="mx-auto flex h-18 max-w-4xl items-center justify-between gap-3 px-4 sm:px-8">
         <NuxtLink to="/questoes" class="flex min-h-11 items-center gap-2 rounded-md text-sm font-semibold sm:text-base">
           <GraduationCap aria-hidden="true" class="size-6 text-primary" />
@@ -56,7 +56,7 @@ async function atualizar() {
       </div>
     </header>
 
-    <main id="conteudo" tabindex="-1" class="mx-auto max-w-4xl px-4 pt-8 pb-28 sm:px-8 sm:pt-12">
+    <main id="conteudo" tabindex="-1" class="mx-auto max-w-4xl px-4 pt-8 pb-[calc(--spacing(28)+env(safe-area-inset-bottom))] sm:px-8 sm:pt-12">
       <p v-if="erroAoSair" role="alert" class="mb-4 text-sm text-destructive">Não foi possível sair. Tente novamente.</p>
       <EstadoVazio v-if="carregando || (!estado && !erro)" titulo="Carregando seus estudos…" />
       <EstadoVazio
@@ -70,7 +70,7 @@ async function atualizar() {
       </div>
     </main>
 
-    <nav aria-label="Abas de estudo" class="fixed inset-x-0 bottom-0 z-10 border-t bg-card pb-[env(safe-area-inset-bottom)]">
+    <nav aria-label="Abas de estudo" class="fixed inset-x-0 bottom-0 z-10 border-t bg-card pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">
       <div class="mx-auto grid max-w-lg grid-cols-3 gap-1 px-3 py-2">
         <NuxtLink
           v-for="aba in abas" :key="aba.destino" :to="aba.destino"

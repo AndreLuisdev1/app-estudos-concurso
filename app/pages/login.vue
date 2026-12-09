@@ -52,7 +52,7 @@ async function tentarNovamente() {
 </script>
 
 <template>
-  <main class="grid min-h-dvh place-items-center px-4 py-8 sm:px-6">
+  <main class="grid min-h-dvh place-items-center px-4 pt-[max(--spacing(8),env(safe-area-inset-top))] pb-[max(--spacing(8),env(safe-area-inset-bottom))] sm:px-6">
     <Card class="w-full max-w-md gap-7 rounded-2xl p-6 sm:p-9">
       <div class="flex items-center gap-2 font-medium text-primary">
         <GraduationCap aria-hidden="true" class="size-6" />

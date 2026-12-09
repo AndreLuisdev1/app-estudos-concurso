@@ -3,6 +3,7 @@ import { Lock, Trophy } from '@lucide/vue'
 import { Button } from '~/components/ui/button'
 import { Card } from '~/components/ui/card'
 import { dataConquista } from '~/lib/apresentacao-desempenho'
+import { titulosConquistas } from '~/utils/avatares-conquistas'
 
 useHead({ title: 'Conquistas · Estudos da Julia' })
 const { $supabase } = useNuxtApp()
@@ -37,14 +38,26 @@ const { data: conquistas, status, error, refresh } = useAsyncData(
     <EstadoVazio v-else-if="!conquistas?.length" titulo="Ainda não há conquistas no catálogo." />
     <ul v-else class="grid gap-3 sm:grid-cols-2">
       <li v-for="item in conquistas" :key="item.codigo">
-        <Card class="h-full gap-2 rounded-xl p-5" :class="item.obtida_em ? 'border-primary/40' : 'bg-muted text-muted-foreground'">
-          <p class="flex flex-wrap items-center gap-2 text-sm font-medium">
-            <component :is="item.obtida_em ? Trophy : Lock" aria-hidden="true" class="size-5 shrink-0" />
-            <span v-if="item.obtida_em">Obtida em <time :datetime="item.obtida_em">{{ item.data }}</time></span>
-            <span v-else>Bloqueada</span>
-          </p>
-          <h2 class="font-semibold">{{ item.nome }}</h2>
-          <p class="text-sm">{{ item.descricao }}</p>
+        <Card class="h-full flex-row items-center gap-4 rounded-xl p-4" :class="item.obtida_em ? 'border-primary/40' : 'bg-muted text-muted-foreground'">
+          <span v-if="titulosConquistas.has(item.codigo)" class="shrink-0">
+            <img
+              :src="`/conquistas/${item.codigo}.png`"
+              alt=""
+              width="80"
+              height="80"
+              class="size-20 [image-rendering:pixelated]"
+              :class="{ grayscale: !item.obtida_em }"
+            >
+          </span>
+          <div class="min-w-0 space-y-1">
+            <h2 class="font-semibold text-foreground">{{ titulosConquistas.get(item.codigo) ?? item.nome }}</h2>
+            <p class="text-sm">{{ item.descricao }}</p>
+            <p class="flex flex-wrap items-center gap-2 text-sm font-medium">
+              <component :is="item.obtida_em ? Trophy : Lock" aria-hidden="true" class="size-4 shrink-0" />
+              <span v-if="item.obtida_em">Obtida em <time :datetime="item.obtida_em">{{ item.data }}</time></span>
+              <span v-else>Bloqueada</span>
+            </p>
+          </div>
         </Card>
       </li>
     </ul>
