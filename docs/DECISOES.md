@@ -17,7 +17,7 @@ Decisões do André em 02 e 03/12/2026. A D17 atualiza a escolha de modelos da D
 | D11 | Lote | O André prepara a base inicial no ChatGPT e importa os lotes no admin. A reposição opcional usa pg_cron e Edge Function (§9) |
 | D12 | Contestação | **Sai do estoque definitivamente, sem fila de revisão** |
 | D13 | Offline | Pacote com até 30 questões novas, limitado ao saldo do dia. Cache de arquivos públicos com Workbox e dados de estudo por conta no IndexedDB. Respostas e contestações são sincronizadas ao voltar a conexão |
-| D14 | Backup | ★ Dump semanal — **P5: repositório privado separado, cifrado com `age`** (Releases); nunca o repo público. Não cadastrar cartão no GitHub (custo zero) |
+| D14 | Backup | Dump semanal de `public`, `private` e `auth`, cifrado com `age` e guardado por 30 dias como artefato do repositório do app. Chave privada fora do GitHub |
 | D15 | Escopo | ★ Fora da v1: SRS, simulado, notificações; dentro: "refazer as que errei" |
 | D16 | Repositório | **Público** (portfólio). Sem segredos, PDFs, materiais ou dados da Julia |
 | D17 | Banco inicial e reposição (03/12/2026) | Usar o mês de Plus já contratado para preparar lotes privados por assunto com gabarito, justificativa e fonte. Começar com um piloto e ajustar o volume após a revisão. O app valida as citações e o André aprova cada questão. Modelos gratuitos sugerem reposições com exemplos aprovados no prompt. Questões oficiais revisadas também entram no estudo e em Prova real |

@@ -1,0 +1,50 @@
+name: Backup semanal do banco
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 7 * * 0'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-semanal
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: backup
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+      - name: Instalar age
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location \
+            https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz \
+            --output age.tar.gz
+          printf '%s  %s\n' '63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd' age.tar.gz |
+            sha256sum --check
+          tar -xzf age.tar.gz
+          echo "$RUNNER_TEMP/age" >> "$GITHUB_PATH"
+      - name: Gerar backup cifrado
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_AGE_DESTINATARIO: ${{ vars.BACKUP_AGE_DESTINATARIO }}
+        run: bash scripts/gerar-backup.sh "$RUNNER_TEMP/estudos.tar.gz.age"
+      - name: Guardar arquivo cifrado
+        uses: actions/upload-artifact@v7
+        with:
+          name: estudos-backup-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/estudos.tar.gz.age
+          retention-days: 30
+          compression-level: 0
+          if-no-files-found: error

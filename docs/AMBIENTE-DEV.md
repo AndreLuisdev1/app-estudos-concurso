@@ -179,6 +179,10 @@ Rode `npm run test:e2e -- --project=com-dados -g "gráficos exibem"` para semear
 
 Rode `npm run test:e2e -- --project=com-dados -g "instalável|estudo offline"`. A suíte consulta os critérios de instalação do Chromium, reabre a tela sem rede e testa o reenvio de uma resposta já gravada, a contestação e o aviso de teto. A instalação manual em um celular fica fora dessa verificação.
 
+## Publicação e backup
+
+O [guia de operação](OPERACAO.md) descreve a primeira publicação, a ativação do backup no repositório privado e o ensaio local de restauração.
+
 ## Ferramentas de terceiros (instale na sua conta, fora do repositório)
 
 Mesma ideia do `enabledPlugins` do projeto da Rachel, mas no Codex a instalação é pessoal.
