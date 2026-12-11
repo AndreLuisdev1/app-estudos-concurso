@@ -158,6 +158,22 @@ Deno.test('duas respostas incompletas mantêm a página e a imagem pendentes par
   assert.equal(eventos.some(([nome]) => nome === 'ocr' || nome === 'apagar'), false)
 })
 
+Deno.test('página sem texto é gravada vazia somente quando o provedor confirma o marcador do prompt', async () => {
+  const confirmada = cenario()
+  confirmada.fake.ocr.push(' [SEM TEXTO]\n')
+  confirmada.fake.embeddings.push([vetor])
+  assert.equal((await confirmada.chamar()).status, 200)
+  assert.equal(confirmada.estado.status, 'pronto')
+  assert.deepEqual(confirmada.eventos.find(([nome]) => nome === 'ocr'), ['ocr', 1, ''])
+
+  const semResposta = cenario()
+  semResposta.fake.ocr.push(' ')
+  assert.equal((await semResposta.chamar()).status, 200)
+  assert.equal(semResposta.estado.erro, 'ocr_sem_texto')
+  assert.equal(semResposta.estado.precisaOcr, true)
+  assert.equal(semResposta.eventos.some(([nome]) => nome === 'ocr' || nome === 'apagar'), false)
+})
+
 Deno.test('reserva negada adia antes de chamar o provedor', async () => {
   const { fake, chamar, material, banco, estado } = cenario()
   banco.reservarCota = () => Promise.resolve(false)
