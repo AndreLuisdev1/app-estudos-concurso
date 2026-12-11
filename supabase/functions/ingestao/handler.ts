@@ -54,14 +54,18 @@ async function processar({ banco, provedores, agora = Date.now }: Dependencias, 
         if (!modelo) throw new ErroDeCota(await esperarCota(banco, 'ocr', estimativaOcr, agora()), false)
         const caminho = `${material.id}/${pagina}.jpg`
         const imagem = await banco.baixarImagem(caminho)
-        const texto = await executarChamada(banco, {
+        const transcrever = () => executarChamada(banco, {
           material: material.id, etapa: 'ocr', modelo: modelo.id, estimados: estimativaOcr,
         }, trabalho, async (sinal) => {
           const resultado = await provedores.transcrever(modelo, imagem, sinal)
-          const dados = resultado.dados.replaceAll('\0', '').trim()
+          const dados = resultado.dados.replaceAll('\0', '').toWellFormed().trim()
           if (!dados) throw new ErroDeProvedor('ocr_sem_texto', resultado.status)
           return { ...resultado, dados }
         }, agora)
+        const texto = await transcrever().catch((falha: unknown) => {
+          if (!(falha instanceof ErroDeProvedor) || falha.codigo !== 'ocr_resposta_invalida') throw falha
+          return transcrever()
+        })
         trabalho.throwIfAborted()
         await banco.salvarOcr(material, pagina, texto)
         try {

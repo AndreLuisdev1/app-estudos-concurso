@@ -61,4 +61,10 @@ describe('extração de PDF', () => {
     expect(escalaJpeg(300, 500)).toBe(2)
     expect(escalaJpeg(1500, 1000)).toBeCloseTo(4 / 3)
   })
+
+  it('remove NUL e corrige substitutos Unicode isolados sem alterar caracteres válidos', () => {
+    const texto = 'Texto fictício de uma página com ação, 📄 e número 1.'
+    expect(lerTextoPagina([{ str: `\0${texto}\uD800`, hasEOL: false }]))
+      .toEqual({ texto: `${texto}\uFFFD`, precisa_ocr: false })
+  })
 })

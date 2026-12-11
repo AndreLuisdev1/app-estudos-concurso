@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { FakeAdapter } from '../_shared/provedores/fake.ts'
-import { ErroDeCota } from '../_shared/provedores/provedores.ts'
+import { ErroDeCota, ErroDeProvedor } from '../_shared/provedores/provedores.ts'
 import { criarHandler, type BancoIngestao, type Dependencias, type Material, type StatusIngestao } from './handler.ts'
 
 const AGORA = Date.UTC(2026, 0, 1)
@@ -135,6 +135,27 @@ Deno.test('429 com Retry-After adia o material e o provedor sem gastar tentativa
   assert.equal(eventos.some(([nome]) => nome === 'apagar' || nome === 'ocr'), false)
   await chamar()
   assert.equal(fake.chamadas.length, 1)
+})
+
+Deno.test('OCR incompleto é tentado uma vez de novo com outra reserva antes de salvar', async () => {
+  const { fake, chamar, estado, eventos } = cenario()
+  fake.ocr.push(new ErroDeProvedor('ocr_resposta_invalida', 200), 'Texto fictício completo.')
+  fake.embeddings.push([vetor])
+  assert.equal((await chamar()).status, 200)
+  assert.equal(estado.status, 'pronto')
+  assert.equal(eventos.filter(([nome, modelo]) => nome === 'reserva' && modelo === OCR.id).length, 2)
+  assert.deepEqual(eventos.filter(([nome]) => nome === 'ocr'), [['ocr', 1, 'Texto fictício completo.']])
+})
+
+Deno.test('duas respostas incompletas mantêm a página e a imagem pendentes para recuperação', async () => {
+  const { fake, chamar, estado, eventos } = cenario()
+  fake.ocr.push(new ErroDeProvedor('ocr_resposta_invalida', 200), new ErroDeProvedor('ocr_resposta_invalida', 200))
+  assert.equal((await chamar()).status, 200)
+  assert.equal(estado.status, 'erro')
+  assert.equal(estado.erro, 'ocr_resposta_invalida')
+  assert.equal(estado.precisaOcr, true)
+  assert.equal(fake.chamadas.length, 2)
+  assert.equal(eventos.some(([nome]) => nome === 'ocr' || nome === 'apagar'), false)
 })
 
 Deno.test('reserva negada adia antes de chamar o provedor', async () => {
