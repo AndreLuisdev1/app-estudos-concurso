@@ -9,7 +9,9 @@ export interface PaginaExtraida {
 }
 
 export function lerTextoPagina(itens: ItemTexto[]): Omit<PaginaExtraida, 'pagina'> {
-  const texto = itens.map(item => 'str' in item ? item.str + (item.hasEOL ? '\n' : '') : '').join('').trim()
+  // O PostgreSQL rejeita NUL e substitutos Unicode sem par ao decodificar JSON.
+  const texto = itens.map(item => 'str' in item ? item.str + (item.hasEOL ? '\n' : '') : '')
+    .join('').replaceAll('\0', '').toWellFormed().trim()
   const caracteresUteis = texto.match(/[\p{L}\p{N}]/gu)?.length ?? 0
   return { texto, precisa_ocr: caracteresUteis < 30 }
 }

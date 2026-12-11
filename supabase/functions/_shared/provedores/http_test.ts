@@ -7,7 +7,7 @@ const CLOUDFLARE = { id: 'cloudflare:ficticio', provedor: 'cloudflare', modelo: 
 const AGORA = Date.UTC(2026, 0, 1, 23)
 const sinal = new AbortController().signal
 
-Deno.test('o texto empacotado para o Edge corresponde ao prompt OCR v1 do projeto', async () => {
+Deno.test('o texto empacotado para o Edge corresponde ao prompt OCR v2 do projeto', async () => {
   const caminho = new URL('../../../../prompts/ocr.md', import.meta.url)
   const fonte = await Deno.readTextFile(caminho)
   assert.equal(fonte.replaceAll('\r\n', '\n').split('\n\n').slice(2).join('\n\n').trim(), PROMPT_OCR)

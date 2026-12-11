@@ -516,7 +516,8 @@ stateDiagram-v2
    - Mostra o progresso. Se fechar a aba, retoma de onde parou, porque as páginas salvas ficam no banco.
 3. **OCR (Edge `ingestao`).**
    - `reivindicar_material('ocr_pendente')`. Até 8 páginas por invocação (RPM do provedor), uma imagem por chamada, prompt
-     `prompts/ocr.md`, texto puro.
+     `prompts/ocr.md` v2, texto puro. O marcador `[SEM TEXTO]` confirma uma página vazia e é gravado como texto vazio.
+     Uma resposta incompleta recebe uma nova tentativa com reserva de cota antes de marcar erro.
    - `salvar_texto_ocr` grava o texto e a imagem é apagada.
    - **Livro escaneado grande (mais de 200 páginas ou acima de 50 MB):** usar `scripts/ocr-local`
      (`ocrmypdf -l por --optimize 3`, gratuito, no PC do André). Ele gera um PDF pesquisável e mais leve, que entra pelo

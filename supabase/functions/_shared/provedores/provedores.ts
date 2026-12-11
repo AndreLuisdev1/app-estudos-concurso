@@ -2,6 +2,8 @@ import type { EtapaJson } from '../esquemas/validar.ts'
 
 export type Etapa = EtapaJson | 'ocr' | 'embedding'
 
+export const OCR_SEM_TEXTO = '[SEM TEXTO]'
+
 export interface Modelo {
   id: string
   modelo: string

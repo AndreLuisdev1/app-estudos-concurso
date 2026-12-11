@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from 'node:crypto'
 import { fatiarMaterial, type TrechoMaterial } from '../_shared/fatiamento.ts'
 import type { PaginaTexto } from '../_shared/citacoes.ts'
 import { executarChamada, esperarCota, type BancoProvedores } from '../_shared/provedores/cotas.ts'
-import { ErroDeCota, ErroDeProvedor, type Modelo, type ProvedoresIngestao } from '../_shared/provedores/provedores.ts'
+import { ErroDeCota, ErroDeProvedor, OCR_SEM_TEXTO, type Modelo, type ProvedoresIngestao } from '../_shared/provedores/provedores.ts'
 
 const etapas = ['ocr_pendente', 'fatiamento_pendente', 'embeddings_pendentes'] as const
 export type StatusIngestao = typeof etapas[number]
@@ -54,14 +54,18 @@ async function processar({ banco, provedores, agora = Date.now }: Dependencias, 
         if (!modelo) throw new ErroDeCota(await esperarCota(banco, 'ocr', estimativaOcr, agora()), false)
         const caminho = `${material.id}/${pagina}.jpg`
         const imagem = await banco.baixarImagem(caminho)
-        const texto = await executarChamada(banco, {
+        const transcrever = () => executarChamada(banco, {
           material: material.id, etapa: 'ocr', modelo: modelo.id, estimados: estimativaOcr,
         }, trabalho, async (sinal) => {
           const resultado = await provedores.transcrever(modelo, imagem, sinal)
-          const dados = resultado.dados.replaceAll('\0', '').trim()
+          const dados = resultado.dados.replaceAll('\0', '').toWellFormed().trim()
           if (!dados) throw new ErroDeProvedor('ocr_sem_texto', resultado.status)
-          return { ...resultado, dados }
+          return { ...resultado, dados: dados === OCR_SEM_TEXTO ? '' : dados }
         }, agora)
+        const texto = await transcrever().catch((falha: unknown) => {
+          if (!(falha instanceof ErroDeProvedor) || falha.codigo !== 'ocr_resposta_invalida') throw falha
+          return transcrever()
+        })
         trabalho.throwIfAborted()
         await banco.salvarOcr(material, pagina, texto)
         try {

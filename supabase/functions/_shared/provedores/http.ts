@@ -1,14 +1,15 @@
 import { Buffer } from 'node:buffer'
 import { z } from 'npm:zod@4.6.7'
 import { esquemas } from '../esquemas/validar.ts'
-import { ErroDeCota, ErroDeProvedor, ErroDeSaidaInvalida, type Mensagem, type Modelo, type PedidoJson, type ProvedoresIA } from './provedores.ts'
+import { ErroDeCota, ErroDeProvedor, ErroDeSaidaInvalida, OCR_SEM_TEXTO, type Mensagem, type Modelo, type PedidoJson, type ProvedoresIA } from './provedores.ts'
 import { validarResultado } from './validar-json.ts'
 
-// Corpo de prompts/ocr.md (v1). A paridade é conferida no teste de contrato.
+// Corpo de prompts/ocr.md (v2). A paridade é conferida no teste de contrato.
 export const PROMPT_OCR = `Transcreva TODO o texto desta página de livro/prova em português, na ordem de leitura, preservando parágrafos, listas,
 numeração de questões e alternativas (A), (B)... Tabelas: uma linha por linha da tabela, células separadas por " | ".
 Não resuma, não corrija o conteúdo, não acrescente nada. Se um trecho estiver ilegível, escreva [ilegível].
-Não transcreva cabeçalho/rodapé repetitivo (título do livro, número da página).`
+Não transcreva cabeçalho/rodapé repetitivo (título do livro, número da página).
+Se a página não tiver texto além do cabeçalho ou rodapé descartado, responda somente ${OCR_SEM_TEXTO}.`
 
 const ocr = z.object({
   candidates: z.array(z.object({
