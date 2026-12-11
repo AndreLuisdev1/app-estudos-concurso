@@ -13,9 +13,12 @@ No GitHub, configure o ambiente `producao` do repositório do app.
 | Onde | Nomes |
 |---|---|
 | Variáveis do ambiente | `SUPABASE_PROJECT_REF`, `NUXT_PUBLIC_SUPABASE_URL`, `NUXT_PUBLIC_SUPABASE_KEY` (chave publicável) e `CLOUDFLARE_ACCOUNT_ID` |
-| Secrets do ambiente | `SUPABASE_ACCESS_TOKEN` com escopo de deploy de funções do projeto e `CLOUDFLARE_API_TOKEN` com permissão de publicar o Worker na conta escolhida |
+| Secret para publicar o site | `CLOUDFLARE_API_TOKEN` com permissão de publicar o Worker na conta escolhida |
+| Secret para a publicação manual de funções | `SUPABASE_ACCESS_TOKEN` com escopo de deploy de funções do projeto |
 
-Na aba **Actions**, execute **Publicar produção** selecionando a branch `main`. O workflow gera o site, publica as Edge Functions `ingestao` e `gerar-questoes` e envia os arquivos estáticos para o Worker. Pegue a URL HTTPS do Worker no painel e configure-a como Site URL no Supabase Auth. Autorize também a URL exata de retorno terminada em `/login`.
+Depois que a CI de um push na `main` passar, **Publicar produção** gera o site desse commit e envia os arquivos estáticos ao Worker. Acompanhe o resultado na aba **Actions**. Para publicar manualmente, execute o mesmo workflow na `main`. Marque **Publicar também as Edge Functions do Supabase** quando precisar publicar `ingestao` e `gerar-questoes`.
+
+Na primeira publicação, use a URL HTTPS do Worker como Site URL no Supabase Auth e autorize também a URL exata de retorno terminada em `/login`.
 
 Para entregar os links de acesso a usuários fora da equipe do projeto, configure um SMTP autorizado no Supabase Auth. O serviço padrão só aceita membros da equipe. A escolha do serviço de envio para produção está pendente. [Limites do SMTP padrão do Supabase](https://supabase.com/docs/guides/auth/auth-smtp)
 
