@@ -1,4 +1,10 @@
 export const LIMITE_PDF = 50 * 1024 * 1024
+export const COTA_STORAGE_FREE = 1_000_000_000
+
+export function espacamentoMaterial(texto: string) {
+  // Os cabeçalhos numerados do PDF já começam em uma nova linha.
+  return texto.replace(/([^\r\n])(?:\r?\n[ \t]*)+(?=\d+(?:\.\d+)+\.?(?:[ \t]|\r?$))/gm, '$1\n\n')
+}
 
 export const tiposMaterial = {
   prova_anterior: 'Prova anterior',

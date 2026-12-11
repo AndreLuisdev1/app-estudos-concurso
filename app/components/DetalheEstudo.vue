@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CircleCheck, CircleX } from '@lucide/vue'
 import { Button } from '~/components/ui/button'
 import { Card } from '~/components/ui/card'
 import { titulosConquistas } from '~/utils/avatares-conquistas'
@@ -52,6 +53,29 @@ const limite = ref(false)
 const contestando = ref(false)
 const contestada = ref(false)
 const motivo = ref('')
+const avancando = ref(false)
+const erroProxima = ref(false)
+
+async function avancar() {
+  if (!$supabase || !prova.value || avancando.value) return
+  avancando.value = true
+  erroProxima.value = false
+  try {
+    const { data, error } = await $supabase.rpc('proximas_questoes', {
+      p_prova: prova.value,
+      p_modo: modo.value === 'refazer' ? 'treino' : modo.value === 'prova_real' ? 'prova_real' : 'novas',
+      p_assunto: typeof rota.query.assunto === 'string' ? rota.query.assunto || null : null,
+      p_n: modo.value === 'refazer' ? 2 : 1,
+    }).select('id').returns<{ id: string }[]>()
+    if (error || !Array.isArray(data)) {
+      erroProxima.value = true
+      return
+    }
+    const proxima = data.find(item => item.id !== id.value)
+    await navigateTo(proxima ? { ...voltar.value, path: `/questoes/${proxima.id}` } : voltar.value)
+  }
+  finally { avancando.value = false }
+}
 
 async function responder() {
   if (!$supabase || !opcao.value || ocupada.value || resultado.value || limite.value || contestada.value) return
@@ -118,9 +142,17 @@ async function contestar() {
       <form class="space-y-4" @submit.prevent="responder">
         <fieldset :disabled="!!tentativa || ocupada || contestada || contestando" class="grid min-w-0 gap-2">
           <legend class="mb-3 wrap-anywhere font-medium whitespace-pre-wrap">{{ questao.enunciado }}</legend>
-          <label v-for="alternativa in questao.alternativas" :key="alternativa.letra" class="flex min-h-11 items-center gap-3 rounded-md border p-2" :class="{ 'border-primary bg-accent': alternativa.letra === resultado?.gabarito }">
+          <label
+            v-for="alternativa in questao.alternativas" :key="alternativa.letra" class="flex min-h-11 items-center gap-3 rounded-md border p-2"
+            :class="{
+              'resposta-certa': alternativa.letra === resultado?.gabarito,
+              'resposta-errada': resultado && !resultado.correta && alternativa.letra === opcao,
+            }"
+          >
             <input v-model="opcao" type="radio" name="alternativa" :value="alternativa.letra" class="size-4 shrink-0 accent-primary">
             <span class="wrap-anywhere">{{ alternativa.letra }}. {{ alternativa.texto }}</span>
+            <CircleCheck v-if="alternativa.letra === resultado?.gabarito" class="ml-auto size-5 shrink-0" aria-label="Alternativa correta" />
+            <CircleX v-else-if="resultado && !resultado.correta && alternativa.letra === opcao" class="ml-auto size-5 shrink-0" aria-label="Alternativa incorreta" />
           </label>
         </fieldset>
         <Button v-if="!resultado && !limite && !contestada && !contestando" type="submit" class="min-h-11" :disabled="!opcao || ocupada">
@@ -133,9 +165,15 @@ async function contestar() {
         <Button v-if="estado?.dia.treino_pendentes" as-child variant="outline" class="min-h-11"><NuxtLink to="/questoes?modo=treino">Abrir Treino</NuxtLink></Button>
       </div>
       <div v-if="resultado" role="status" class="space-y-2 rounded-lg bg-accent p-3 text-accent-foreground">
-        <p class="font-semibold">{{ resultado.correta ? 'Resposta certa!' : 'Resposta errada.' }} Gabarito: {{ resultado.gabarito }}</p>
+        <p
+          class="flex items-center gap-2 rounded-md border p-2 font-semibold"
+          :class="resultado.correta ? 'resposta-certa' : 'resposta-errada'"
+        >
+          <component :is="resultado.correta ? CircleCheck : CircleX" class="size-5 shrink-0" aria-hidden="true" />
+          <span>{{ resultado.correta ? 'Resposta certa!' : 'Resposta errada.' }} Gabarito: {{ resultado.gabarito }}</span>
+        </p>
         <p v-if="resultado.xp_ganho">+{{ resultado.xp_ganho }} XP</p>
-        <p v-if="avisoMeta">Meta do dia cumprida!</p>
+        <p v-if="avisoMeta" class="flex items-center gap-2"><FogoSequencia :aceso="true" :animar="true" /> Meta do dia cumprida!</p>
         <p v-if="subiuNivel">Subiu para o nível {{ resultado.nivel }}.</p>
         <p>Sequência: {{ resultado.sequencia }} {{ resultado.sequencia === 1 ? 'dia' : 'dias' }}</p>
         <p v-for="conquista in conquistas" :key="conquista.codigo" class="flex items-center gap-2">
@@ -169,7 +207,11 @@ async function contestar() {
           <Button type="button" variant="outline" class="min-h-11" :disabled="ocupada" @click="contestando = false">Cancelar</Button>
         </div>
       </form>
+      <p v-if="erroProxima" role="alert" class="text-sm text-destructive">Não foi possível buscar a próxima questão. Tente novamente.</p>
       <div class="flex flex-wrap gap-2">
+        <Button v-if="(resultado || contestada) && !contestando" type="button" class="min-h-11" :disabled="ocupada || avancando" @click="avancar">
+          {{ avancando ? 'Buscando questão…' : 'Próxima questão' }}
+        </Button>
         <Button as-child variant="outline" class="min-h-11"><NuxtLink :to="voltar">{{ resultado || contestada ? 'Voltar para a fila' : 'Voltar para questões' }}</NuxtLink></Button>
         <Button v-if="!contestando && !contestada && !limite && (!tentativa || resultado)" type="button" variant="outline" class="min-h-11" :disabled="ocupada" @click="contestando = true">Contestar questão</Button>
       </div>

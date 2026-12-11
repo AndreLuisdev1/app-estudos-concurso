@@ -4,10 +4,11 @@ import { Card } from '~/components/ui/card'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
 import { ErroMaterial } from '~/composables/useMateriais'
-import { estadosMaterial, tiposMaterial, type DadosMaterial, type Material } from '~/lib/material'
+import { COTA_STORAGE_FREE, estadosMaterial, tiposMaterial, type DadosMaterial, type Material } from '~/lib/material'
 
 useHead({ title: 'Materiais · Estudos da Julia' })
 const { perfil } = useAcesso()
+const { $supabase } = useNuxtApp()
 const { estado, carregar } = useEstadoApp()
 const operacoes = useMateriais()
 const prova = computed(() => estado.value?.onboarding.prova_id)
@@ -15,6 +16,17 @@ const { data: materiais, status, error, refresh } = useAsyncData(
   computed(() => `materiais:${perfil.value?.id}:${prova.value}`),
   async () => prova.value ? await operacoes.listar(prova.value) : [],
 )
+const { data: espaco, status: estadoEspaco, refresh: atualizarEspaco } = useAsyncData(
+  computed(() => `materiais:espaco:${perfil.value?.id}:${perfil.value?.papel}`),
+  async () => {
+    if (!$supabase || perfil.value?.papel !== 'admin') return { arquivos_bytes: 0 }
+    const { data, error } = await $supabase.rpc('espaco_admin').single<{ arquivos_bytes: number }>()
+    if (error) throw error
+    return data
+  },
+)
+const espacoLivre = computed(() => Math.max(0, COTA_STORAGE_FREE - (espaco.value?.arquivos_bytes ?? 0)))
+const numero = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 })
 const busca = ref('')
 const tipo = ref('')
 const etapa = ref('')
@@ -69,7 +81,7 @@ async function salvar(dados: DadosMaterial, arquivo: File | null, assuntos: stri
       await operacoes.editar(provaId, atual.material.id, dados, assuntos)
       mensagem.value = 'Alterações salvas.'
     }
-    await Promise.all([refresh(), carregar()])
+    await Promise.all([refresh(), carregar(), arquivo && perfil.value?.papel === 'admin' ? atualizarEspaco() : undefined])
     formulario.value = null
   }
   catch (falha) {
@@ -90,7 +102,7 @@ async function excluir() {
     await operacoes.excluir(confirmando.value)
     confirmando.value = null
     mensagem.value = 'Material excluído.'
-    await Promise.all([refresh(), carregar()])
+    await Promise.all([refresh(), carregar(), perfil.value?.papel === 'admin' ? atualizarEspaco() : undefined])
   }
   catch (falha) {
     erroAcao.value = falha instanceof ErroMaterial ? falha.message : 'Não foi possível excluir o material.'
@@ -103,6 +115,27 @@ async function excluir() {
 
 <template>
   <PaginaEstudo titulo="Materiais">
+    <Card v-if="perfil?.papel === 'admin'" class="gap-2 rounded-xl p-4">
+      <h2 class="font-semibold">Espaço para PDFs</h2>
+      <p v-if="estadoEspaco === 'pending'" role="status" class="text-sm text-muted-foreground">Calculando espaço…</p>
+      <template v-else-if="estadoEspaco === 'success' && espaco">
+        <p class="text-lg font-semibold">{{ numero.format(espacoLivre / 1_000_000) }} MB livres estimados</p>
+        <progress
+          aria-label="Espaço de arquivos usado no projeto"
+          :max="COTA_STORAGE_FREE" :value="Math.min(espaco.arquivos_bytes, COTA_STORAGE_FREE)"
+          class="h-2 w-full accent-primary"
+        />
+        <p class="text-sm text-muted-foreground">
+          {{ numero.format(espaco.arquivos_bytes / 1_000_000) }} MB usados pelo app de 1 GB no plano gratuito.
+          Equivale a cerca de {{ Math.floor(espacoLivre / 10_000_000) }} PDFs de 10 MB.
+          A cota é compartilhada na organização do Supabase.
+        </p>
+      </template>
+      <template v-else>
+        <p role="status" class="text-sm text-muted-foreground">Não foi possível consultar o espaço de arquivos.</p>
+        <Button variant="outline" class="min-h-11 self-start" @click="atualizarEspaco()">Tentar novamente</Button>
+      </template>
+    </Card>
     <p v-if="mensagem" role="status" class="rounded-xl bg-accent p-3 text-sm text-accent-foreground">{{ mensagem }}</p>
     <p v-if="erroAcao" role="alert" class="rounded-xl border border-destructive p-3 text-sm text-destructive">{{ erroAcao }}</p>
     <FormularioMaterial

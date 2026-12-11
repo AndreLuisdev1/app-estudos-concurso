@@ -84,7 +84,13 @@ const { data: fila, status, error, refresh } = useAsyncData(
           <span aria-hidden="true" class="grid size-12 place-items-center rounded-full bg-card text-xs font-semibold">{{ progresso.valor }}/{{ progresso.maximo }}</span>
         </div>
         <dl class="grid grid-cols-3 gap-2 text-sm">
-          <div><dt class="text-muted-foreground">Sequência</dt><dd class="font-medium">{{ estado.dia.sequencia }} dias</dd></div>
+          <div>
+            <dt class="text-muted-foreground">Sequência</dt>
+            <dd class="flex items-center gap-1.5 font-medium">
+              <FogoSequencia :aceso="estado.dia.sequencia > 0" :animar="estado.dia.sequencia_status === 'garantida_hoje'" />
+              {{ estado.dia.sequencia }} {{ estado.dia.sequencia === 1 ? 'dia' : 'dias' }}
+            </dd>
+          </div>
           <div><dt class="text-muted-foreground">Nível</dt><dd class="font-medium">{{ estado.dia.nivel }}</dd></div>
           <div><dt class="text-muted-foreground">XP</dt><dd class="font-medium">{{ estado.dia.xp_total }}</dd></div>
         </dl>

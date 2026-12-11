@@ -2,7 +2,7 @@
 import { Button } from '~/components/ui/button'
 import { Card } from '~/components/ui/card'
 import { ErroMaterial } from '~/composables/useMateriais'
-import { estadosMaterial, tiposMaterial } from '~/lib/material'
+import { estadosMaterial, espacamentoMaterial, tiposMaterial } from '~/lib/material'
 
 useHead({ title: 'Material · Estudos da Julia' })
 const rota = useRoute()
@@ -152,7 +152,7 @@ async function reprocessar() {
         <p v-if="estadoPagina === 'pending'" role="status">Carregando o texto da página…</p>
         <p v-else-if="erroPagina" role="status">Não foi possível carregar o texto desta página.</p>
         <p v-else-if="!pagina?.texto" class="text-muted-foreground">O texto desta página não está disponível.</p>
-        <p v-else class="wrap-anywhere whitespace-pre-wrap">{{ pagina.texto }}</p>
+        <p v-else class="wrap-anywhere whitespace-pre-wrap">{{ espacamentoMaterial(pagina.texto) }}</p>
       </section>
       <div class="flex flex-wrap gap-2">
         <Button v-if="podeExtrair" class="min-h-11" :disabled="!!extracao" @click="extrair">
