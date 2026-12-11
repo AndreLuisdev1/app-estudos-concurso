@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { LIMITE_PDF, hashPdf, validarPdf, validarMaterial, lerGabarito } from '../../app/lib/material'
+import { LIMITE_PDF, espacamentoMaterial, hashPdf, validarPdf, validarMaterial, lerGabarito } from '../../app/lib/material'
 
 describe('PDF do material', () => {
+  it('separa títulos numerados sem alterar referências ou valores no meio da linha', () => {
+    const texto = '5.1 Identificação\r\nConsulte 5.2 e use pH 7.4.\r\n  5.2 Conferência\n\n5.2.1. Etapa'
+    expect(espacamentoMaterial(texto)).toBe('5.1 Identificação\r\nConsulte 5.2 e use pH 7.4.\n\n5.2 Conferência\n\n5.2.1. Etapa')
+  })
+
   it('calcula SHA-256 com WebCrypto', async () => {
     expect(await hashPdf(new TextEncoder().encode('abc').buffer))
       .toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')

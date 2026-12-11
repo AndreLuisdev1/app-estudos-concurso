@@ -88,7 +88,9 @@ async function salvar(tipo: EventoOffline['tipo']) {
     />
     <Card v-else-if="correcao" class="gap-3 rounded-2xl p-4">
       <div aria-live="polite" class="grid gap-2">
-        <h2 class="font-semibold">{{ correcao.correta ? 'Resposta correta' : 'Resposta incorreta' }}</h2>
+        <h2 class="rounded-md border p-2 font-semibold" :class="correcao.correta ? 'resposta-certa' : 'resposta-errada'">
+          {{ correcao.correta ? 'Resposta correta' : 'Resposta incorreta' }}
+        </h2>
         <p>Gabarito: {{ correcao.questao.gabarito }}</p>
         <p class="whitespace-pre-wrap">{{ correcao.questao.justificativa }}</p>
         <ul v-if="correcao.questao.citacoes.length" class="grid gap-2 text-sm">
