@@ -1,11 +1,14 @@
 import { useOnline } from '@vueuse/core'
 import { acaoSincronizacao, tamanhoPacoteOffline, type EventoOffline } from '~/lib/fila-offline'
 import { contaOffline, dadosOffline, definirContaOffline, type DadosOffline, type QuestaoOffline } from '~/utils/banco-offline'
+import { camposCadernoOficial, paginaDoCaderno, type QuestaoComCaderno } from '~/utils/caderno-oficial'
+import { baixarPdf, comPdf, renderizarJpeg } from '~/utils/pdf'
 
 export function useEstudoOffline() {
   const { $supabase } = useNuxtApp()
   const { acesso, perfil, verificar } = useAcesso()
   const { estado, carregar } = useEstadoApp()
+  const { linkPdf } = useMateriais()
   const online = useOnline()
   const conta = useState<string | null>('conta-offline', () => null)
   const dados = useState<DadosOffline | null>('dados-offline', () => null)
@@ -34,7 +37,37 @@ export function useEstudoOffline() {
     }
   }
 
-  async function baixar() {
+  async function carregarPaginas(prova: string, ids: string[]) {
+    const imagens = new Map<string, NonNullable<QuestaoOffline['caderno']>>()
+    if (!$supabase || !ids.length) return imagens
+    const { data, error } = await $supabase.from('questoes').select(`id,${camposCadernoOficial}`)
+      .eq('prova_id', prova).eq('status', 'aprovada').in('id', ids).returns<(QuestaoComCaderno & { id: string })[]>()
+    if (error || data.length !== ids.length) throw new Error('Questões oficiais indisponíveis.')
+
+    const cadernos = new Map<string, { id: string, numero: number, pagina: number }[]>()
+    for (const questao of data) {
+      const fonte = paginaDoCaderno(questao)
+      if (!fonte) continue
+      if (!cadernos.has(fonte.caminho)) cadernos.set(fonte.caminho, [])
+      cadernos.get(fonte.caminho)!.push({ id: questao.id, numero: fonte.numero, pagina: fonte.pagina })
+    }
+    for (const [caminho, questoes] of cadernos) {
+      await comPdf(await baixarPdf(await linkPdf(caminho)), async (pdf) => {
+        const paginas = new Map<number, Blob>()
+        for (const { id, numero, pagina } of questoes) {
+          let imagemSalva = paginas.get(pagina)
+          if (!imagemSalva) {
+            imagemSalva = await renderizarJpeg(await pdf.getPage(pagina))
+            paginas.set(pagina, imagemSalva)
+          }
+          imagens.set(id, { numero, pagina, imagemSalva })
+        }
+      })
+    }
+    return imagens
+  }
+
+  async function baixar(modo: 'novas' | 'prova_real') {
     if (!$supabase || !online.value || baixando.value) return
     const id = perfil.value?.id
     if (!id) return
@@ -51,12 +84,27 @@ export function useEstudoOffline() {
         return
       }
       const { data, error } = await $supabase.rpc('proximas_questoes', {
-        p_prova: prova, p_modo: 'novas', p_n: tamanho,
-      }).select('id,enunciado,alternativas,gabarito,justificativa,citacoes').returns<QuestaoOffline[]>()
+        p_prova: prova, p_modo: modo, p_n: tamanho,
+      }).select('id,origem,enunciado,alternativas,gabarito,justificativa,citacoes').returns<(QuestaoOffline & { origem: string })[]>()
       if (error || !Array.isArray(data) || contaOffline() !== id) throw new Error()
+      const salvos = await dadosOffline(id)
+      const pendentes = new Set(salvos?.fila.map(evento => evento.questao))
+      const disponiveis = data.filter(questao => !pendentes.has(questao.id))
+      if (!disponiveis.length) {
+        aviso.value = 'Nenhuma questão nova disponível para baixar.'
+        return
+      }
+      const imagens = await carregarPaginas(prova, disponiveis.filter(questao => questao.origem === 'oficial').map(questao => questao.id))
+      if (contaOffline() !== id) return
       const locais = await dadosOffline(id, (registro) => {
-        const pendentes = new Set(registro.fila.map(evento => evento.questao))
-        registro.questoes = data.filter(questao => !pendentes.has(questao.id))
+        const fila = new Set(registro.fila.map(evento => evento.questao))
+        const questoes: QuestaoOffline[] = disponiveis.filter(questao => !fila.has(questao.id)).map(questao => ({
+          ...questao,
+          modo: modo === 'prova_real' ? 'prova_real' : 'nova',
+          caderno: imagens.get(questao.id),
+        }))
+        if (!questoes.length) return
+        registro.questoes = questoes
         registro.dia = { ...atual.dia }
       })
       if (contaOffline() !== id) return
@@ -119,7 +167,7 @@ export function useEstudoOffline() {
           const { error } = evento.tipo === 'resposta'
             ? await cliente.rpc('registrar_resposta', {
                 p_questao: evento.questao, p_alternativa: evento.alternativa,
-                p_id_cliente: evento.id, p_respondida_em: evento.quando, p_modo: 'nova',
+                p_id_cliente: evento.id, p_respondida_em: evento.quando, p_modo: evento.modo ?? 'nova',
               })
             : await cliente.rpc('contestar_questao', { p_questao: evento.questao, p_motivo: evento.motivo })
           const acao = acaoSincronizacao(evento, error ? error.code || 'rede' : null)

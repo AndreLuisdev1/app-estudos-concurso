@@ -9,7 +9,7 @@ const { estado, carregar } = useEstadoApp()
 const { online, dados, baixando, aviso, baixar } = useEstudoOffline()
 const router = useRouter()
 async function abrirPacote() {
-  if (await baixar()) await router.push('/estudo-offline')
+  if (await baixar(modo.value === 'prova_real' ? 'prova_real' : 'novas')) await router.push('/estudo-offline')
 }
 const { perfil } = useAcesso()
 const { $supabase } = useNuxtApp()

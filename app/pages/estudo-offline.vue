@@ -32,7 +32,7 @@ async function salvar(tipo: EventoOffline['tipo']) {
   if (!atual || salvando.value || (tipo === 'resposta' && !opcao.value)) return
   const base = { questao: atual.id, id: crypto.randomUUID(), quando: new Date().toISOString() }
   const evento: EventoOffline = tipo === 'resposta'
-    ? { ...base, tipo, alternativa: opcao.value }
+    ? { ...base, tipo, alternativa: opcao.value, modo: atual.modo }
     : { ...base, tipo, motivo: motivo.value.trim() || null }
   salvando.value = true
   try {
@@ -105,6 +105,7 @@ async function salvar(tipo: EventoOffline['tipo']) {
     <Card v-else-if="questao" class="gap-4 rounded-2xl p-4">
       <p class="text-sm text-muted-foreground">Questões no pacote: {{ dados?.questoes.length }}</p>
       <p v-if="confirmacao" role="status">{{ confirmacao }}</p>
+      <PaginaCadernoOficial v-if="questao.caderno" :key="questao.id" v-bind="questao.caderno" />
       <h2 class="whitespace-pre-wrap font-semibold">{{ questao.enunciado }}</h2>
       <form v-if="!contestando" class="grid gap-3" @submit.prevent="salvar('resposta')">
         <fieldset class="grid min-w-0 gap-2">

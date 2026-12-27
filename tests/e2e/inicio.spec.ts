@@ -397,8 +397,9 @@ function pdfDeTeste() {
   return Buffer.from(gerarPdf(['texto']))
 }
 
-test('Prova real exibe a página original antes da resposta', async ({ page }, dados) => {
+test('Prova real preserva a página original no pacote e sincroniza a resposta offline', async ({ page, context }, dados) => {
   test.skip(dados.project.name !== 'com-dados', 'A questão usa a prova fictícia.')
+  test.setTimeout(120_000)
   const banco = createClient(process.env.ESTUDOS_E2E_API!, process.env.ESTUDOS_E2E_CHAVE_ADMIN!, {
     auth: { persistSession: false, autoRefreshToken: false },
   })
@@ -430,25 +431,49 @@ test('Prova real exibe a página original antes da resposta', async ({ page }, d
     const imagem = page.getByRole('img', { name: /Ampliar a página 2/ })
     await expect(imagem).toBeVisible()
     await expect(imagem).not.toHaveJSProperty('naturalWidth', 0)
-    const azul = await imagem.evaluate((elemento: HTMLImageElement) => {
+    const lerAzul = () => imagem.evaluate((elemento: HTMLImageElement) => {
       const canvas = document.createElement('canvas')
       canvas.width = canvas.height = 1
       const pincel = canvas.getContext('2d')!
       pincel.drawImage(elemento, 0, 0, 1, 1)
       return pincel.getImageData(0, 0, 1, 1).data[2]!
     })
+    const azul = await lerAzul()
     expect(azul).toBeGreaterThan(120)
     expect(azul).toBeLessThan(150)
     await expect(page.getByRole('radio')).toHaveCount(5)
     await expect(page.getByRole('heading', { name: 'Referências' })).toHaveCount(0)
     await verificarTela(page)
     expect(erros).toEqual([])
+
+    await page.goto('/questoes?modo=prova_real')
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller))
+    await page.getByRole('button', { name: 'Baixar questões para estudar offline' }).click()
+    await expect(page.getByText('Questões no pacote: 1')).toBeVisible()
+    await expect(imagem).not.toHaveJSProperty('naturalWidth', 0)
+    await context.setOffline(true)
+    await page.goto('/')
+    await expect(page).toHaveURL(/\/estudo-offline$/)
+    await expect(page.getByText(/Sem conexão/)).toBeVisible()
+    await expect(imagem).not.toHaveJSProperty('naturalWidth', 0)
+    expect(await lerAzul()).toBe(azul)
+    await verificarTela(page)
+    await page.getByRole('radio', { name: 'A. Opção A' }).check()
+    await page.getByRole('button', { name: 'Responder', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Resposta correta' })).toBeVisible()
+    await expect(page.getByText('Pendências para enviar: 1')).toBeVisible()
+    await expect(page.getByText('Gabarito: A')).toBeVisible()
+    expect((await banco.from('respostas').select('id', { count: 'exact', head: true }).eq('usuario_id', usuario).throwOnError()).count).toBe(0)
+    await context.setOffline(false)
+    await expect(page.getByText(/Pendências para enviar/)).toHaveCount(0)
+    const { data: respostas } = await banco.from('respostas').select('questao_id,modo').eq('usuario_id', usuario).throwOnError()
+    expect(respostas).toEqual([{ questao_id: questao, modo: 'prova_real' }])
   }
   finally {
+    await banco.auth.admin.deleteUser(usuario)
     await banco.from('questoes').delete().eq('id', questao)
     await banco.from('materiais').delete().eq('id', material)
     await arquivos.remove([caminho])
-    await banco.auth.admin.deleteUser(usuario)
   }
 })
 
