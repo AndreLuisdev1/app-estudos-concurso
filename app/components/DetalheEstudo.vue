@@ -21,10 +21,13 @@ interface Resultado {
 }
 
 interface Questao {
+  origem: string
+  material_id: string | null
+  numero_original: number | null
   enunciado: string
   alternativas: { letra: string, texto: string }[]
   justificativa: string
-  questao_citacoes: { id: number, citacao: string, pagina: number | null, material_id: string | null, materiais: { titulo: string } | null }[]
+  questao_citacoes: { id: number, citacao: string, pagina: number | null, material_id: string | null, verificada: boolean, materiais: { titulo: string, storage_path: string | null } | null }[]
 }
 
 const modo = computed(() => rota.query.modo === 'prova_real' ? 'prova_real' : rota.query.modo === 'treino' ? 'refazer' : 'nova')
@@ -35,12 +38,22 @@ const { data: questao, status, error, refresh } = useAsyncData(
     if (!$supabase || !prova.value || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id.value)) return null
 
     const { data, error } = await $supabase.from('questoes')
-      .select('enunciado,alternativas,justificativa,questao_citacoes(id,citacao,pagina,material_id,materiais(titulo))')
+      .select('origem,material_id,numero_original,enunciado,alternativas,justificativa,questao_citacoes(id,citacao,pagina,material_id,verificada,materiais(titulo,storage_path))')
       .eq('prova_id', prova.value).eq('id', id.value).eq('status', 'aprovada').maybeSingle<Questao>()
     if (error) throw error
     return data
   },
 )
+const paginaOficial = computed(() => {
+  const atual = questao.value
+  if (atual?.origem !== 'oficial' || !atual.material_id || !atual.numero_original) return
+  const fonte = atual.questao_citacoes.find(citacao =>
+    citacao.verificada && citacao.material_id === atual.material_id && citacao.pagina && citacao.materiais?.storage_path,
+  )
+  if (fonte?.pagina && fonte.materiais?.storage_path) {
+    return { pagina: fonte.pagina, caminho: fonte.materiais.storage_path, numero: atual.numero_original }
+  }
+})
 const opcao = ref('')
 const tentativa = ref('')
 const resultado = ref<Resultado>()
@@ -139,6 +152,7 @@ async function contestar() {
       </Button>
     </EstadoVazio>
     <Card v-else class="gap-4 rounded-xl p-5">
+      <PaginaCadernoOficial v-if="paginaOficial" :key="id" v-bind="paginaOficial" />
       <form class="space-y-4" @submit.prevent="responder">
         <fieldset :disabled="!!tentativa || ocupada || contestada || contestando" class="grid min-w-0 gap-2">
           <legend class="mb-3 wrap-anywhere font-medium whitespace-pre-wrap">{{ questao.enunciado }}</legend>
