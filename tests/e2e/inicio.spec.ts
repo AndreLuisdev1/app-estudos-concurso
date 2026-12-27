@@ -397,6 +397,61 @@ function pdfDeTeste() {
   return Buffer.from(gerarPdf(['texto']))
 }
 
+test('Prova real exibe a página original antes da resposta', async ({ page }, dados) => {
+  test.skip(dados.project.name !== 'com-dados', 'A questão usa a prova fictícia.')
+  const banco = createClient(process.env.ESTUDOS_E2E_API!, process.env.ESTUDOS_E2E_CHAVE_ADMIN!, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+  const material = randomUUID()
+  const questao = randomUUID()
+  const conta = { email: `caderno-${material.slice(0, 8)}@exemplo.test`, papel: 'estudante' } as const
+  const { data: prova } = await banco.from('provas').select('id').eq('nome', 'Prova de exemplo').single().throwOnError()
+  const { data: assunto } = await banco.from('assuntos').select('id').eq('prova_id', prova!.id).eq('codigo', '1').single().throwOnError()
+  const { data: revisor } = await banco.from('perfis').select('id').eq('papel', 'admin').limit(1).single().throwOnError()
+  const caminho = `${prova!.id}/${material}.pdf`
+  const arquivos = banco.storage.from('materiais')
+  const enunciado = 'A figura fictícia está na segunda página do caderno.'
+  const usuario = await criarConta(banco, conta)
+  try {
+    const arquivo = Buffer.from(gerarPdf(['texto', 'imagem']))
+    expect((await arquivos.upload(caminho, arquivo, { contentType: 'application/pdf' })).error).toBeNull()
+    await banco.from('materiais').insert({ id: material, prova_id: prova!.id, criado_por: revisor!.id,
+      tipo: 'prova_anterior', titulo: 'Caderno fictício com figura', status: 'pronto', storage_path: caminho }).throwOnError()
+    await banco.from('questoes').insert({ id: questao, prova_id: prova!.id, assunto_id: assunto!.id,
+      origem: 'oficial', status: 'aprovada', material_id: material, numero_original: 1, enunciado, gabarito: 'A',
+      alternativas: ['A', 'B', 'C', 'D', 'E'].map(letra => ({ letra, texto: `Opção ${letra}` })), hash_conteudo: '' }).throwOnError()
+    await banco.from('questao_citacoes').insert({ questao_id: questao, material_id: material, pagina: 2,
+      citacao: enunciado, papel: 'gerador', verificada: true }).throwOnError()
+    await page.setViewportSize({ width: 360, height: 800 })
+    const erros = acompanharErros(page)
+    await entrar(page, conta)
+    await expect(page).toHaveURL(/\/questoes$/)
+    await page.goto(`/questoes/${questao}?modo=prova_real`)
+    const imagem = page.getByRole('img', { name: /Ampliar a página 2/ })
+    await expect(imagem).toBeVisible()
+    await expect(imagem).not.toHaveJSProperty('naturalWidth', 0)
+    const azul = await imagem.evaluate((elemento: HTMLImageElement) => {
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 1
+      const pincel = canvas.getContext('2d')!
+      pincel.drawImage(elemento, 0, 0, 1, 1)
+      return pincel.getImageData(0, 0, 1, 1).data[2]!
+    })
+    expect(azul).toBeGreaterThan(120)
+    expect(azul).toBeLessThan(150)
+    await expect(page.getByRole('radio')).toHaveCount(5)
+    await expect(page.getByRole('heading', { name: 'Referências' })).toHaveCount(0)
+    await verificarTela(page)
+    expect(erros).toEqual([])
+  }
+  finally {
+    await banco.from('questoes').delete().eq('id', questao)
+    await banco.from('materiais').delete().eq('id', material)
+    await arquivos.remove([caminho])
+    await banco.auth.admin.deleteUser(usuario)
+  }
+})
+
 test('gráficos exibem os valores das RPCs e conquistas mostram o estado do catálogo', async ({ page }, dados) => {
   test.skip(dados.project.name !== 'com-dados', 'Os gráficos usam respostas semeadas na prova fictícia.')
   test.setTimeout(120_000)
