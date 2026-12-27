@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { comPdf, renderizarJpeg } from '~/utils/pdf'
+import { baixarPdf, comPdf, renderizarJpeg } from '~/utils/pdf'
 
-const props = defineProps<{ caminho: string, pagina: number, numero: number }>()
+const props = defineProps<{ caminho?: string, imagemSalva?: Blob, pagina: number, numero: number }>()
 const { linkPdf } = useMateriais()
 const imagem = ref('')
 const erro = ref(false)
@@ -13,11 +13,12 @@ async function carregarPagina() {
   carregando.value = true
   erro.value = false
   try {
-    const resposta = await fetch(await linkPdf(props.caminho), { signal })
-    if (!resposta.ok) throw new Error('PDF indisponível')
-    const imagemPagina = await comPdf(await resposta.arrayBuffer(), async (pdf) =>
-      renderizarJpeg(await pdf.getPage(props.pagina), signal),
-    )
+    const imagemPagina = props.imagemSalva ?? (props.caminho
+      ? await comPdf(await baixarPdf(await linkPdf(props.caminho), signal), async (pdf) =>
+          renderizarJpeg(await pdf.getPage(props.pagina), signal),
+        )
+      : null)
+    if (!imagemPagina) throw new Error('Página indisponível.')
     signal.throwIfAborted()
     imagem.value = URL.createObjectURL(imagemPagina)
   }

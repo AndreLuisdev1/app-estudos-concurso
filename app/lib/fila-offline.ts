@@ -1,3 +1,5 @@
+export type ModoRespostaOffline = 'nova' | 'prova_real'
+
 interface BaseEvento {
   id: string
   questao: string
@@ -5,7 +7,7 @@ interface BaseEvento {
 }
 
 export type EventoOffline = BaseEvento & (
-  | { tipo: 'resposta', alternativa: string }
+  | { tipo: 'resposta', alternativa: string, modo?: ModoRespostaOffline }
   | { tipo: 'contestacao', motivo: string | null }
 )
 

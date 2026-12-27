@@ -16,16 +16,22 @@ export async function comPdf<T>(bytes: ArrayBuffer, usar: (pdf: PDFDocumentProxy
   }
 }
 
-export async function renderizarJpeg(pagina: PDFPageProxy, sinal: AbortSignal) {
+export async function baixarPdf(url: string, signal?: AbortSignal) {
+  const resposta = await fetch(url, { signal })
+  if (!resposta.ok) throw new Error('PDF indisponível.')
+  return resposta.arrayBuffer()
+}
+
+export async function renderizarJpeg(pagina: PDFPageProxy, sinal?: AbortSignal) {
   const tamanho = pagina.getViewport({ scale: 1 })
   const viewport = pagina.getViewport({ scale: escalaJpeg(tamanho.width, tamanho.height) })
   const canvas = document.createElement('canvas')
   canvas.width = Math.min(2000, Math.max(1, Math.ceil(viewport.width)))
   canvas.height = Math.min(2000, Math.max(1, Math.ceil(viewport.height)))
-  sinal.throwIfAborted()
+  sinal?.throwIfAborted()
   const render = pagina.render({ canvas, viewport })
   const cancelar = () => render.cancel()
-  sinal.addEventListener('abort', cancelar, { once: true })
+  sinal?.addEventListener('abort', cancelar, { once: true })
   try {
     await render.promise
     return await new Promise<Blob>((resolve, reject) => {
@@ -36,7 +42,7 @@ export async function renderizarJpeg(pagina: PDFPageProxy, sinal: AbortSignal) {
     })
   }
   finally {
-    sinal.removeEventListener('abort', cancelar)
+    sinal?.removeEventListener('abort', cancelar)
     canvas.width = canvas.height = 0
   }
 }
