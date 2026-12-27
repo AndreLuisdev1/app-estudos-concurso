@@ -46,13 +46,14 @@ const { data: questao, status, error, refresh } = useAsyncData(
 )
 const paginaOficial = computed(() => {
   const atual = questao.value
-  if (atual?.origem !== 'oficial' || !atual.material_id || !atual.numero_original) return
+  if (atual?.origem !== 'oficial' || !atual.material_id || !atual.numero_original) return null
   const fonte = atual.questao_citacoes.find(citacao =>
     citacao.verificada && citacao.material_id === atual.material_id && citacao.pagina && citacao.materiais?.storage_path,
   )
   if (fonte?.pagina && fonte.materiais?.storage_path) {
     return { pagina: fonte.pagina, caminho: fonte.materiais.storage_path, numero: atual.numero_original }
   }
+  return null
 })
 const opcao = ref('')
 const tentativa = ref('')

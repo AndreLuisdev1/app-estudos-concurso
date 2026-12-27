@@ -413,7 +413,7 @@ test('Prova real exibe a página original antes da resposta', async ({ page }, d
   const enunciado = 'A figura fictícia está na segunda página do caderno.'
   const usuario = await criarConta(banco, conta)
   try {
-    const arquivo = Buffer.from(gerarPdf(['Capa do caderno fictício', enunciado]))
+    const arquivo = Buffer.from(gerarPdf(['texto', 'imagem']))
     expect((await arquivos.upload(caminho, arquivo, { contentType: 'application/pdf' })).error).toBeNull()
     await banco.from('materiais').insert({ id: material, prova_id: prova!.id, criado_por: revisor!.id,
       tipo: 'prova_anterior', titulo: 'Caderno fictício com figura', status: 'pronto', storage_path: caminho }).throwOnError()
@@ -430,6 +430,15 @@ test('Prova real exibe a página original antes da resposta', async ({ page }, d
     const imagem = page.getByRole('img', { name: /Ampliar a página 2/ })
     await expect(imagem).toBeVisible()
     await expect(imagem).not.toHaveJSProperty('naturalWidth', 0)
+    const azul = await imagem.evaluate((elemento: HTMLImageElement) => {
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 1
+      const pincel = canvas.getContext('2d')!
+      pincel.drawImage(elemento, 0, 0, 1, 1)
+      return pincel.getImageData(0, 0, 1, 1).data[2]!
+    })
+    expect(azul).toBeGreaterThan(120)
+    expect(azul).toBeLessThan(150)
     await expect(page.getByRole('radio')).toHaveCount(5)
     await expect(page.getByRole('heading', { name: 'Referências' })).toHaveCount(0)
     await verificarTela(page)
