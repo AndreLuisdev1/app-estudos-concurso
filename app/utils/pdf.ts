@@ -22,6 +22,31 @@ export async function baixarPdf(url: string, signal?: AbortSignal) {
   return resposta.arrayBuffer()
 }
 
+export interface PosicaoNoPdf {
+  x: number
+  y: number
+}
+
+export async function localizarNumerosDeQuestoes(pagina: PDFPageProxy) {
+  const posicoes = new Map<number, PosicaoNoPdf>()
+  const repetidos = new Set<number>()
+  const viewport = pagina.getViewport({ scale: 1 })
+  const texto = await pagina.getTextContent().catch(() => null)
+  for (const item of texto?.items ?? []) {
+    if (!('str' in item)) continue
+    const numero = Number(item.str.match(/^\s*(\d{1,3})\.(?:\s|$)/)?.[1])
+    if (!numero || repetidos.has(numero)) continue
+    if (posicoes.has(numero)) {
+      posicoes.delete(numero)
+      repetidos.add(numero)
+      continue
+    }
+    const [x, y] = viewport.convertToViewportPoint(item.transform[4]!, item.transform[5]! + item.height / 2)
+    posicoes.set(numero, { x: x! / viewport.width * 100, y: y! / viewport.height * 100 })
+  }
+  return posicoes
+}
+
 export async function renderizarJpeg(pagina: PDFPageProxy, sinal?: AbortSignal) {
   const tamanho = pagina.getViewport({ scale: 1 })
   const viewport = pagina.getViewport({ scale: escalaJpeg(tamanho.width, tamanho.height) })
