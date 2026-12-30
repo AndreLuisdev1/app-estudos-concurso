@@ -1,5 +1,6 @@
 import type { Dia } from '~/composables/useEstadoApp'
 import type { EventoOffline, ModoRespostaOffline } from '~/lib/fila-offline'
+import type { PosicaoNoPdf } from '~/utils/pdf'
 
 export interface QuestaoOffline {
   id: string
@@ -9,7 +10,7 @@ export interface QuestaoOffline {
   justificativa: string
   citacoes: { material: string | null, pagina: number | null, citacao: string }[]
   modo?: ModoRespostaOffline
-  caderno?: { numero: number, pagina: number, imagemSalva: Blob }
+  caderno?: { numero: number, pagina: number, imagemSalva: Blob, posicaoSalva?: PosicaoNoPdf }
 }
 
 export interface DadosOffline {

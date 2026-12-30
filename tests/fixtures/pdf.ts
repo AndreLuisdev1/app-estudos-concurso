@@ -1,4 +1,4 @@
-export function gerarPdf(paginas: ('texto' | 'imagem')[]) {
+export function gerarPdf(paginas: ('texto' | 'imagem')[], numeroNaImagem?: number) {
   const objetos = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     '',
@@ -12,7 +12,7 @@ export function gerarPdf(paginas: ('texto' | 'imagem')[]) {
     objetos.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 1500 1000] /Resources << /Font << /F1 3 0 R >> /XObject << /Im1 4 0 R >> >> /Contents ${id + 1} 0 R >>`)
     const conteudo = tipo === 'texto'
       ? 'BT /F1 18 Tf 40 940 Td (Primeira linha de um PDF ficticio.) Tj 0 -24 Td (Segunda linha.) Tj ET'
-      : 'q 1500 0 0 1000 0 0 cm /Im1 Do Q'
+      : `q 1500 0 0 1000 0 0 cm /Im1 Do Q${numeroNaImagem ? `\nBT /F1 18 Tf 40 940 Td (${numeroNaImagem}.) Tj ET` : ''}`
     objetos.push(`<< /Length ${conteudo.length} >>\nstream\n${conteudo}\nendstream`)
   }
   objetos[1] = `<< /Type /Pages /Kids [${referencias.join(' ')}] /Count ${referencias.length} >>`

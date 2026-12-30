@@ -2,7 +2,7 @@ import { useOnline } from '@vueuse/core'
 import { acaoSincronizacao, tamanhoPacoteOffline, type EventoOffline } from '~/lib/fila-offline'
 import { contaOffline, dadosOffline, definirContaOffline, type DadosOffline, type QuestaoOffline } from '~/utils/banco-offline'
 import { camposCadernoOficial, paginaDoCaderno, type QuestaoComCaderno } from '~/utils/caderno-oficial'
-import { baixarPdf, comPdf, renderizarJpeg } from '~/utils/pdf'
+import { baixarPdf, comPdf, localizarNumerosDeQuestoes, renderizarJpeg, type PosicaoNoPdf } from '~/utils/pdf'
 
 export function useEstudoOffline() {
   const { $supabase } = useNuxtApp()
@@ -53,14 +53,15 @@ export function useEstudoOffline() {
     }
     for (const [caminho, questoes] of cadernos) {
       await comPdf(await baixarPdf(await linkPdf(caminho)), async (pdf) => {
-        const paginas = new Map<number, Blob>()
+        const paginas = new Map<number, { imagem: Blob, posicoes: Map<number, PosicaoNoPdf> }>()
         for (const { id, numero, pagina } of questoes) {
-          let imagemSalva = paginas.get(pagina)
-          if (!imagemSalva) {
-            imagemSalva = await renderizarJpeg(await pdf.getPage(pagina))
-            paginas.set(pagina, imagemSalva)
+          let salva = paginas.get(pagina)
+          if (!salva) {
+            const original = await pdf.getPage(pagina)
+            salva = { imagem: await renderizarJpeg(original), posicoes: await localizarNumerosDeQuestoes(original) }
+            paginas.set(pagina, salva)
           }
-          imagens.set(id, { numero, pagina, imagemSalva })
+          imagens.set(id, { numero, pagina, imagemSalva: salva.imagem, posicaoSalva: salva.posicoes.get(numero) })
         }
       })
     }

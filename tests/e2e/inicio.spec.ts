@@ -414,7 +414,7 @@ test('Prova real preserva a página original no pacote e sincroniza a resposta o
   const enunciado = 'A figura fictícia está na segunda página do caderno.'
   const usuario = await criarConta(banco, conta)
   try {
-    const arquivo = Buffer.from(gerarPdf(['texto', 'imagem']))
+    const arquivo = Buffer.from(gerarPdf(['texto', 'imagem'], 1))
     expect((await arquivos.upload(caminho, arquivo, { contentType: 'application/pdf' })).error).toBeNull()
     await banco.from('materiais').insert({ id: material, prova_id: prova!.id, criado_por: revisor!.id,
       tipo: 'prova_anterior', titulo: 'Caderno fictício com figura', status: 'pronto', storage_path: caminho }).throwOnError()
@@ -429,7 +429,9 @@ test('Prova real preserva a página original no pacote e sincroniza a resposta o
     await expect(page).toHaveURL(/\/questoes$/)
     await page.goto(`/questoes/${questao}?modo=prova_real`)
     const imagem = page.getByRole('img', { name: /Ampliar a página 2/ })
+    const marcador = page.getByTestId('marcador-questao')
     await expect(imagem).toBeVisible()
+    await expect(marcador).toBeVisible()
     await expect(imagem).not.toHaveJSProperty('naturalWidth', 0)
     const lerAzul = () => imagem.evaluate((elemento: HTMLImageElement) => {
       const canvas = document.createElement('canvas')
@@ -455,6 +457,7 @@ test('Prova real preserva a página original no pacote e sincroniza a resposta o
     await page.goto('/')
     await expect(page).toHaveURL(/\/estudo-offline$/)
     await expect(page.getByText(/Sem conexão/)).toBeVisible()
+    await expect(marcador).toBeVisible()
     await expect(imagem).not.toHaveJSProperty('naturalWidth', 0)
     expect(await lerAzul()).toBe(azul)
     await verificarTela(page)
